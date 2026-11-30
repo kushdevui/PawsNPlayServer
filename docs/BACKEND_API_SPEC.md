@@ -613,7 +613,7 @@ The app then saves `{ kind, name, uri: url, mimeType, size, uploadedAt }` into `
 `answers` keys (whitelisted; unknown keys are dropped; strings are trimmed, empty optional answers removed; max length per
 field 40-2000 characters as on the page):
 - **Required:** `ownerName`, `ownerPhone`, `emergencyName`, `emergencyPhone`, `dogName`, `breed`, `age`,
-  `sex` (`male|female`), `sterilised` (`yes|no`), `confirmTrue` (must be `true`). `signName` is optional (the form no longer asks for it).
+  `sex` (`male|female`), `sterilised` (`yes|no`), `confirmTrue` (must be `true`). `signName` ("Your name" under the final confirmation) is optional here; the app asks for it.
   Phones: 7-20 characters of digits, `+`, `-`, spaces.
 - **Optional text**, by section of the form:
   - About your dog: `weight, heatInfo` · contact: `address`
@@ -668,7 +668,8 @@ to `new` clears them. `200 { data: Questionnaire }`. The app only sends `{ "stat
 ### 7.13 Waivers ("Boarding Consent & Waiver")
 
 > Dog parents sign online at `pawsnplaywithme.com/waiver` (an app screen). The text is versioned on the server
-> (`src/modules/waivers/content/v2026-11.ts`, transcribed word for word from the 8-page PDF) and the app renders it from
+> (`src/modules/waivers/content/v2026-11-30.ts`, transcribed word for word from the updated 8-page PDF; the first
+> version `v2026-11.ts` is kept because earlier signatures reference it) and the app renders it from
 > the API. **Legal review recommended** before relying on it - in particular the online checkbox wording (the
 > `acceptOtherTerms` label is the only text not printed in the PDF) and electronic signature requirements.
 
@@ -680,8 +681,8 @@ snapshot.
 `ETag: "<contentHash>"`, `Cache-Control: public, max-age=300` (304 on `If-None-Match`).
 ```json
 { "data": {
-  "version": "2026-11", "contentHash": "<64 hex>",
-  "content": { "version": "2026-11", "title": "Paws N Play: Boarding Consent & Waiver", "intro": ["**Please read ...**", "..."],
+  "version": "2026-11-30", "contentHash": "<64 hex>",
+  "content": { "version": "2026-11-30", "title": "Paws N Play: Boarding Consent & Waiver", "intro": ["**Please read ...**", "..."],
     "parts": [ { "id": "how-we-work", "label": "Part A", "title": "How we work", "blocks": [ ... ] }, ... ] },
   "consents": [ { "key": "confirm1", "label": "I am the dog’s pet parent, ...", "shortLabel": "I am the pet parent (or authorised) and over 18", "required": true }, ... ]
 } }
@@ -705,7 +706,7 @@ Instagram or WhatsApp.").
 
 #### `POST /waivers` - public, JSON, rate-limited per IP (5 / hour, 20 / day: `WAIVER_RATE_PER_HOUR` / `_PER_DAY`)
 ```json
-{ "version": "2026-11", "contentHash": "<from /waivers/current>",
+{ "version": "2026-11-30", "contentHash": "<from /waivers/current>",
   "parentName": "Asha Rao", "dogName": "Kaju", "phone": "+91 98765 43210",
   "consents": { "confirm1": true, "...": true, "finalAgreement": true, "photosOptOut": false },
   "typedSignature": "Asha Rao",
@@ -723,7 +724,7 @@ Checks, in order (first failure wins):
    `0..width` / `0..height`, drawing at least 20 px across -> otherwise `"Please sign in the box."`. Clamp points to the box in the app.
 7. `questionnaireId` (optional) must exist -> `"We couldn’t find that Know Your Dog form."`
 
-`201 { "data": { "id": "...", "signedAt": "<ISO, server time>", "version": "2026-11" } }`
+`201 { "data": { "id": "...", "signedAt": "<ISO, server time>", "version": "2026-11-30" } }`
 
 **Audit trail stored with every signature (immutable):** `version`, `contentHash`, a full `snapshot` of the content and
 consent labels shown, the consents, `parentName`, `dogName`, `phone`, `typedSignature`, the drawn `signature` (strokes)
@@ -734,12 +735,12 @@ plus a server-made `signatureSvg`, `signedAt` (server time), `ipHash` (HMAC-SHA2
 Query: `search` (parent name, dog name, phone), `from`/`to` (ISO, on `signedAt`, `[from, to)`), `page`, `limit`. Newest first.
 ```json
 { "id": "...", "signedAt": "<ISO>", "parentName": "Asha Rao", "dogName": "Kaju", "phone": "+91 98765 43210",
-  "version": "2026-11", "photosOptOut": false, "questionnaireId": null, "dogId": null }
+  "version": "2026-11-30", "photosOptOut": false, "questionnaireId": null, "dogId": null }
 ```
 
 #### `GET /waivers/:id` - admin, staff · 404 `"Waiver not found"`
 ```json
-{ "id": "...", "status": "signed", "version": "2026-11", "contentHash": "...", "signedAt": "<ISO>",
+{ "id": "...", "status": "signed", "version": "2026-11-30", "contentHash": "...", "signedAt": "<ISO>",
   "parentName": "...", "dogName": "...", "phone": "...",
   "consents": [ { "key": "confirm1", "label": "<label from the stored snapshot>", "required": true, "value": true }, ... ],
   "photosOptOut": false, "typedSignature": "...", "signature": { "width": 320, "height": 120, "strokes": [...] },

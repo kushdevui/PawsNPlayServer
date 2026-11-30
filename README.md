@@ -109,7 +109,7 @@ curl -s "$API/questionnaires?status=new" -H "$(H $ADMIN)" | jq '.data[] | {dogNa
 
 ### Boarding Consent & Waiver
 Dog parents sign the waiver online at `/waiver` (an app screen). The legal text is versioned in
-`src/modules/waivers/content/` (currently `v2026-11.ts`, transcribed word for word from the PDF) and served by the public
+`src/modules/waivers/content/` (currently `v2026-11-30.ts`, transcribed word for word from the updated PDF; `v2026-11.ts` stays for older signatures) and served by the public
 `GET /api/v1/waivers/current`, so the app renders exactly what is signed.
 - `POST /api/v1/waivers` stores the signature together with a full snapshot of the text, the version and its SHA-256
   hash, the ticked consents, the typed and drawn signature, `signedAt` (server time), an HMAC of the IP and the user

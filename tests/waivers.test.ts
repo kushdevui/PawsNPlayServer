@@ -72,6 +72,9 @@ describe('GET /waivers/current (public)', () => {
     const text = JSON.stringify(res.body.data.content);
     expect(text).toContain('Once a booking has been paid for, it cannot be refunded.');
     expect(text).toContain('If you’d like one, please add it when you book.');
+    expect(text).toContain('Trial visits are charged as per our rate card');
+    expect(text).toContain('dewormed within the last three months');
+    expect(text).not.toContain('within the last month, ideally');
     expect(text).not.toContain('Five Tails Collective LLP');
   });
 

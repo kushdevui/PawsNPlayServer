@@ -4,13 +4,14 @@ import type { WaiverConsent, WaiverContent, WaiverDefinition } from './types.js'
  * "Paws N Play: Boarding Consent & Waiver", version 2026-11-30.
  * Transcribed word for word from the updated 8-page PDF (punctuation, ₹ amounts and typographic quotes kept).
  * Changes from 2026-11: intro no longer names the LLP; grooming ends with an italic note ("If you’d like one, please
- * add it when you book."); "Payment and cancellation" now states the no-refund and rescheduling terms.
+ * add it when you book."); "Payment and cancellation" now states the no-refund and rescheduling terms; the trial visit
+ * gets an italic note with its price; deworming is "within the last three months" (Part A card and confirmation 3).
  * DO NOT EDIT: signed waivers reference this exact text by version + contentHash. Publish a new version instead.
  */
 const CONFIRM_ITEMS = [
   'I am the dog’s pet parent, or I am authorised by the pet parent to make decisions about the dog, and I am over 18.',
   'My dog’s vaccinations are up to date and I have shared the record with Paws N Play.',
-  'My dog has been dewormed within the last month.',
+  'My dog has been dewormed within the last three months.',
   'To my knowledge, my dog is free of ticks and fleas and has shown no signs of illness in the past seven days.',
   'My dog is not in heat, and I have told Paws N Play whether my dog is sterilised.',
   'I have told Paws N Play in writing about my dog’s allergies, diet, medication, medical conditions and behaviour, including any history of biting or fighting. The Know Your Dog questionnaire I filled is complete and true, and I will tell Paws N Play if anything changes before a later stay.',
@@ -103,6 +104,7 @@ const content: WaiverContent = {
         {
           type: 'card',
           text: '**Trial visit, strongly recommended.** Before a first overnight stay, bring your dog for one visit of 3 to 4 hours so they get to know the space, the staff and the other dogs. Booking ahead leaves time for this. Regular guests don’t need one.',
+          note: 'Trial visits are charged as per our rate card: ₹400 for a half day (up to 4 hours) or ₹750 for a full day (up to 9 hours).',
         },
         {
           type: 'card',
@@ -110,7 +112,7 @@ const content: WaiverContent = {
         },
         {
           type: 'card',
-          text: '**Deworming.** Your dog should have been dewormed within the last month, ideally at least a week before the stay. Dogs here are on grass most of the day.',
+          text: '**Deworming.** Your dog should have been dewormed within the last three months. Dogs here are on grass most of the day.',
         },
         {
           type: 'card',
@@ -258,7 +260,7 @@ const content: WaiverContent = {
 const SHORT_CONFIRM = [
   'I am the pet parent (or authorised) and over 18',
   'Vaccinations are up to date and shared',
-  'Dewormed within the last month',
+  'Dewormed within the last three months',
   'Free of ticks, fleas and illness',
   'Not in heat, sterilisation status shared',
   'Allergies, diet, medication and behaviour shared',

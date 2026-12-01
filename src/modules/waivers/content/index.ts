@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { WaiverDefinition } from './types.js';
-import { WAIVER_2026_11 } from './v2026-11.js';
+import { WAIVER_2026_12_01 } from './v2026-12-01.js';
 
 export type { WaiverBlock, WaiverConsent, WaiverContent, WaiverDefinition, WaiverPart } from './types.js';
 
@@ -23,7 +23,7 @@ export const hashWaiver = (definition: WaiverDefinition): string =>
     .digest('hex');
 
 /** The version people sign today. To publish a new one: add a file, point this at it, keep the old file. */
-export const CURRENT_WAIVER: WaiverDefinition = WAIVER_2026_11;
+export const CURRENT_WAIVER: WaiverDefinition = WAIVER_2026_12_01;
 export const CURRENT_VERSION = CURRENT_WAIVER.content.version;
 /** Computed once at startup. */
 export const CURRENT_HASH = hashWaiver(CURRENT_WAIVER);

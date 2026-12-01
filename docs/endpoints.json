@@ -549,6 +549,100 @@
       "response": {
         "data": "Waiver"
       }
+    },
+    {
+      "group": "checklists",
+      "method": "POST",
+      "path": "/checklists",
+      "roles": [
+        "public"
+      ],
+      "notes": "JSON from the app's /checklist screen. Honeypot `website` non-empty -> 201 fake id, nothing stored. Rate limit per IP: 5/hour, 20/day.",
+      "body": {
+        "parentName": "string 1-100",
+        "dogName": "string 1-60",
+        "phone": "string, ^[0-9+\\- ]{7,20}$",
+        "items": "1-50 lines { id, section, text, checked: boolean }, unique ids",
+        "website": "string (honeypot, leave empty)"
+      },
+      "response": {
+        "data": {
+          "id": "string",
+          "createdAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "checklists",
+      "method": "GET",
+      "path": "/checklists",
+      "roles": [
+        "admin",
+        "staff"
+      ],
+      "query": {
+        "status": "new|reviewed",
+        "search": "dog name, parent name or phone"
+      },
+      "response": "List<{ id, status, createdAt, parentName, dogName, phone, checkedCount, totalCount }>"
+    },
+    {
+      "group": "checklists",
+      "method": "GET",
+      "path": "/checklists/:id",
+      "roles": [
+        "admin",
+        "staff"
+      ],
+      "response": {
+        "data": {
+          "id": "string",
+          "status": "new|reviewed",
+          "parentName": "string",
+          "dogName": "string",
+          "phone": "string",
+          "items": [
+            "{ id, section, text, checked: boolean }"
+          ],
+          "checkedCount": "number",
+          "totalCount": "number",
+          "reviewedBy": "string|null",
+          "reviewedByName": "string|null",
+          "reviewedAt": "ISO|null",
+          "createdAt": "ISO",
+          "updatedAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "checklists",
+      "method": "PATCH",
+      "path": "/checklists/:id",
+      "roles": [
+        "admin"
+      ],
+      "body": {
+        "status": "new|reviewed"
+      },
+      "response": {
+        "data": {
+          "id": "string",
+          "status": "new|reviewed",
+          "parentName": "string",
+          "dogName": "string",
+          "phone": "string",
+          "items": [
+            "{ id, section, text, checked: boolean }"
+          ],
+          "checkedCount": "number",
+          "totalCount": "number",
+          "reviewedBy": "string|null",
+          "reviewedByName": "string|null",
+          "reviewedAt": "ISO|null",
+          "createdAt": "ISO",
+          "updatedAt": "ISO"
+        }
+      }
     }
   ]
 }

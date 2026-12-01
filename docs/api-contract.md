@@ -80,6 +80,16 @@ Full rules: `docs/BACKEND_API_SPEC.md` §7.12.
 
 Full rules: `docs/BACKEND_API_SPEC.md` §7.13.
 
+## Drop-off checklists (step 3, app screen `/checklist`)
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| POST | /checklists | public | JSON `{ parentName, dogName, phone, items[{ id, section, text, checked }], website }` -> `201 { id, createdAt }`; rate-limited per IP |
+| GET | /checklists | admin, staff | `status` (new/reviewed), `search` (dog, parent, phone); newest first; items `{ id, status, createdAt, parentName, dogName, phone, checkedCount, totalCount }` |
+| GET | /checklists/:id | admin, staff | complete submission incl. every line and `reviewedByName` |
+| PATCH | /checklists/:id | admin | `{ status: new|reviewed }` (Mark reviewed) |
+
+Full rules: `docs/BACKEND_API_SPEC.md` §7.14.
+
 ## Booking money fields (derived by server)
 - `amountPaid` = Σ advances + payments − refunds
 - `balanceDue` = (cancelled ? 0 : totalAmount) − amountPaid (negative = to refund)

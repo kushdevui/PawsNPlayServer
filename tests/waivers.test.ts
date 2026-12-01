@@ -51,7 +51,7 @@ describe('GET /waivers/current (public)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.etag).toBe(`"${CURRENT_HASH}"`);
     expect(res.headers['cache-control']).toContain('max-age=300');
-    expect(res.body.data.version).toBe('2026-11');
+    expect(res.body.data.version).toBe('2026-12-01');
     expect(res.body.data.contentHash).toBe(hashWaiver(CURRENT_WAIVER));
     expect(res.body.data.content.parts.map((p: { id: string }) => p.id)).toEqual([
       'how-we-work',
@@ -68,7 +68,18 @@ describe('GET /waivers/current (public)', () => {
       'acceptRisks', 'vetAuthorisation', 'acceptOtherTerms', 'finalAgreement', 'photosOptOut',
     ]);
     expect(res.body.data.consents.at(-1)).toMatchObject({ key: 'photosOptOut', required: false });
-    expect(JSON.stringify(res.body.data.content)).toContain('Five Tails Collective LLP');
+    // Final PDF (2026-12-01): new payment terms, grooming note, trial visit details, drop-off times; no LLP in the intro.
+    const text = JSON.stringify(res.body.data.content);
+    expect(text).toContain('Once a booking has been paid for, it cannot be refunded.');
+    expect(text).toContain('If you’d like one, please add it when you book.');
+    expect(text).toContain('Trial visits are booked ahead and charged as per our rate card');
+    expect(text).toContain('dewormed within the last three months');
+    expect(text).not.toContain('within the last month, ideally');
+    expect(text).toContain('**Start between 10 am and 2 pm.**');
+    expect(text).toContain('Drop-off, pickup and extra time');
+    expect(text).toContain('₹950');
+    expect(text).not.toContain('Stays beyond your booking');
+    expect(text).not.toContain('Five Tails Collective LLP');
   });
 
   it('answers 304 when the ETag matches', async () => {
@@ -82,7 +93,7 @@ describe('POST /waivers (public)', () => {
     const res = await sign(validBody());
     expect(res.status).toBe(201);
     expect(res.body).toEqual({
-      data: { id: expect.stringMatching(/^[0-9a-f]{24}$/), signedAt: expect.any(String), version: '2026-11' },
+      data: { id: expect.stringMatching(/^[0-9a-f]{24}$/), signedAt: expect.any(String), version: '2026-12-01' },
     });
 
     const stored = await WaiverModel.findById(res.body.data.id).lean();
@@ -184,7 +195,7 @@ describe('admin / staff', () => {
       parentName: 'Vik Sen',
       dogName: 'Bolt',
       phone: '90000 22222',
-      version: '2026-11',
+      version: '2026-12-01',
       photosOptOut: false,
       questionnaireId: null,
       dogId: null,
@@ -226,7 +237,7 @@ describe('admin / staff', () => {
     expect(viaHeader.headers['content-type']).toContain('text/html');
     expect(viaHeader.headers['cache-control']).toBe('no-store');
     expect(viaHeader.text).toContain('Paws N Play: Boarding Consent &amp; Waiver');
-    expect(viaHeader.text).toContain('Five Tails Collective LLP');
+    expect(viaHeader.text).toContain('within three months of the original dates');
     expect(viaHeader.text).toContain('<svg');
     expect(viaHeader.text).toContain(CURRENT_HASH);
     expect(viaHeader.text).toContain('Asha Rao');

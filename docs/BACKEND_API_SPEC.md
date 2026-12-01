@@ -599,7 +599,7 @@ The app then saves `{ kind, name, uri: url, mimeType, size, uploadedAt }` into `
 ### 7.12 Questionnaires ("Know Your Dog")
 
 > The form screen lives in the app (public route `/know-your-dog`, no login) and posts here. It follows the
-> "Paws N Play: Know Your Dog Questionnaire" (Nov 2026, 9 sections). Admins read submissions in the app at
+> "Paws N Play: Know Your Dog Questionnaire" (final, Dec 2026, 9 sections). Admins read submissions in the app at
 > `/admin/forms` (list) and `/admin/forms/[id]` (detail). The detail is **read-only** (the dog parent fills it) and is
 > loaded with **one call**, `GET /questionnaires/:id`; the only action is **Mark reviewed** (`PATCH` status).
 
@@ -613,7 +613,7 @@ The app then saves `{ kind, name, uri: url, mimeType, size, uploadedAt }` into `
 `answers` keys (whitelisted; unknown keys are dropped; strings are trimmed, empty optional answers removed; max length per
 field 40-2000 characters as on the page):
 - **Required:** `ownerName`, `ownerPhone`, `emergencyName`, `emergencyPhone`, `dogName`, `breed`, `age`,
-  `sex` (`male|female`), `sterilised` (`yes|no`), `confirmTrue` (must be `true`). `signName` is optional (the form no longer asks for it).
+  `sex` (`male|female`), `sterilised` (`yes|no`), `confirmTrue` (must be `true`). `signName` is optional (the form asks for the name once, as `ownerName`).
   Phones: 7-20 characters of digits, `+`, `-`, spaces.
 - **Optional text**, by section of the form:
   - About your dog: `weight, heatInfo` · contact: `address`
@@ -621,11 +621,12 @@ field 40-2000 characters as on the page):
   - Food: `homeDiet, avoidFoods, eatingStyle`
   - With other dogs and with people: `otherDogs, withPeople, fightHistory, biteHistory, boardingBefore`
   - Triggers and quirks: `foodGuarding, toyGuarding, placeGuarding, noiseFear, aloneBehaviour, handlingDislikes,
-    escapeRisk, barking, eatsObjects, calmingTips`
+    escapeRisk, barking, eatsObjects, chewing, calmingTips`
   - Routine: `sleep, toilet, exercise, anythingElse`
-  - Your requests for this stay: `trialVisit, specialFood, sendingItems`
-- **Optional yes/no:** `standardMealOk` (Food); `keepSeparate, extraMeal` (extra ₹150 per meal), `ownBowls`,
-  `bath` (extra ₹750) (Your requests for this stay). **Dates** (`YYYY-MM-DD`): `rabiesDate, comboVaccineDate,
+  - Your requests for this stay: `stayDates` (drop-off and pickup dates and times), `trialVisit`, `trialPreferredTime`,
+    `specialFood`, `sendingItems`, `updatesNumber` (number for video updates, max 30)
+- **Optional yes/no:** `puppyVaccinesDone` (Health: puppy's first course of vaccinations complete); `standardMealOk` (Food); `keepSeparate, extraMeal` (extra ₹150 per meal), `ownBowls`,
+  `bath` (extra ₹750), `photosOk` (OK to share photos and videos on Instagram and WhatsApp) (Your requests for this stay). **Dates** (`YYYY-MM-DD`): `rabiesDate, comboVaccineDate,
   dewormingDate, signDate`.
 - **Earlier form (before Nov 2026):** `with_<key>` / `with_<key>_note` ratings and `breedsDislike` are no longer
   accepted (dropped like any unknown key). Stored submissions keep them; the app shows them under "Earlier form answers".
@@ -668,7 +669,8 @@ to `new` clears them. `200 { data: Questionnaire }`. The app only sends `{ "stat
 ### 7.13 Waivers ("Boarding Consent & Waiver")
 
 > Dog parents sign online at `pawsnplaywithme.com/waiver` (an app screen). The text is versioned on the server
-> (`src/modules/waivers/content/v2026-11.ts`, transcribed word for word from the 8-page PDF) and the app renders it from
+> (`src/modules/waivers/content/v2026-12-01.ts`, transcribed word for word from the final 8-page PDF; the first
+> version `v2026-11.ts` is kept because earlier signatures reference it) and the app renders it from
 > the API. **Legal review recommended** before relying on it - in particular the online checkbox wording (the
 > `acceptOtherTerms` label is the only text not printed in the PDF) and electronic signature requirements.
 
@@ -680,8 +682,8 @@ snapshot.
 `ETag: "<contentHash>"`, `Cache-Control: public, max-age=300` (304 on `If-None-Match`).
 ```json
 { "data": {
-  "version": "2026-11", "contentHash": "<64 hex>",
-  "content": { "version": "2026-11", "title": "Paws N Play: Boarding Consent & Waiver", "intro": ["**Please read ...**", "..."],
+  "version": "2026-12-01", "contentHash": "<64 hex>",
+  "content": { "version": "2026-12-01", "title": "Paws N Play: Boarding Consent & Waiver", "intro": ["**Please read ...**", "..."],
     "parts": [ { "id": "how-we-work", "label": "Part A", "title": "How we work", "blocks": [ ... ] }, ... ] },
   "consents": [ { "key": "confirm1", "label": "I am the dog’s pet parent, ...", "shortLabel": "I am the pet parent (or authorised) and over 18", "required": true }, ... ]
 } }
@@ -705,7 +707,7 @@ Instagram or WhatsApp.").
 
 #### `POST /waivers` - public, JSON, rate-limited per IP (5 / hour, 20 / day: `WAIVER_RATE_PER_HOUR` / `_PER_DAY`)
 ```json
-{ "version": "2026-11", "contentHash": "<from /waivers/current>",
+{ "version": "2026-12-01", "contentHash": "<from /waivers/current>",
   "parentName": "Asha Rao", "dogName": "Kaju", "phone": "+91 98765 43210",
   "consents": { "confirm1": true, "...": true, "finalAgreement": true, "photosOptOut": false },
   "typedSignature": "Asha Rao",
@@ -723,7 +725,7 @@ Checks, in order (first failure wins):
    `0..width` / `0..height`, drawing at least 20 px across -> otherwise `"Please sign in the box."`. Clamp points to the box in the app.
 7. `questionnaireId` (optional) must exist -> `"We couldn’t find that Know Your Dog form."`
 
-`201 { "data": { "id": "...", "signedAt": "<ISO, server time>", "version": "2026-11" } }`
+`201 { "data": { "id": "...", "signedAt": "<ISO, server time>", "version": "2026-12-01" } }`
 
 **Audit trail stored with every signature (immutable):** `version`, `contentHash`, a full `snapshot` of the content and
 consent labels shown, the consents, `parentName`, `dogName`, `phone`, `typedSignature`, the drawn `signature` (strokes)
@@ -734,12 +736,12 @@ plus a server-made `signatureSvg`, `signedAt` (server time), `ipHash` (HMAC-SHA2
 Query: `search` (parent name, dog name, phone), `from`/`to` (ISO, on `signedAt`, `[from, to)`), `page`, `limit`. Newest first.
 ```json
 { "id": "...", "signedAt": "<ISO>", "parentName": "Asha Rao", "dogName": "Kaju", "phone": "+91 98765 43210",
-  "version": "2026-11", "photosOptOut": false, "questionnaireId": null, "dogId": null }
+  "version": "2026-12-01", "photosOptOut": false, "questionnaireId": null, "dogId": null }
 ```
 
 #### `GET /waivers/:id` - admin, staff · 404 `"Waiver not found"`
 ```json
-{ "id": "...", "status": "signed", "version": "2026-11", "contentHash": "...", "signedAt": "<ISO>",
+{ "id": "...", "status": "signed", "version": "2026-12-01", "contentHash": "...", "signedAt": "<ISO>",
   "parentName": "...", "dogName": "...", "phone": "...",
   "consents": [ { "key": "confirm1", "label": "<label from the stored snapshot>", "required": true, "value": true }, ... ],
   "photosOptOut": false, "typedSignature": "...", "signature": { "width": 320, "height": 120, "strokes": [...] },
@@ -762,6 +764,44 @@ Body: `dogId` (existing dog id or `null`), `questionnaireId` (existing or `null`
 No DELETE (405). `200 { data: Waiver }`
 
 ---
+
+### 7.14 Drop-off checklists (step 3, app screen `/checklist`)
+
+The dog parent ticks the drop-off checklist on the public `/checklist` page, enters their name, the dog's name
+and a phone number, and sends it. The team reads it in admin (Drop-off checklists) and marks it reviewed.
+
+**POST /checklists** (public, JSON, rate-limited per IP with the questionnaire limits: 5/hour, 20/day)
+
+```json
+{
+  "parentName": "Asha Rao",
+  "dogName": "Kaju",
+  "phone": "+91 98765 43210",
+  "items": [
+    { "id": "waiver", "section": "Paperwork", "text": "Boarding Consent & Waiver signed", "checked": true },
+    { "id": "leash", "section": "What you are sending with your dog", "text": "Collar and leash", "checked": false }
+  ],
+  "website": ""
+}
+```
+
+- `parentName` (1-100), `dogName` (1-60) required; `phone` must match `^[0-9+\- ]{7,20}$`.
+- `items`: 1-50 lines, every line on the page (ticked or not), ids unique. The text is stored as shown, so old
+  records stay readable when the list changes.
+- `website` is a honeypot: when filled the server answers `201` with a fake id and stores nothing.
+- `201 { id, createdAt }`. 422 messages: "Please enter your name.", "Please enter your dog's name.",
+  "Please enter a valid phone number.", "Please check the list and try again.". 429 when rate-limited.
+- No raw IP is stored, only an HMAC of it; the user agent is kept for the team (never returned).
+
+**GET /checklists** (admin, staff): `status` (new / reviewed, omit = all), `search` (dog, parent, phone), `page`,
+`limit`; newest first. Items `{ id, status, createdAt, parentName, dogName, phone, checkedCount, totalCount }`.
+
+**GET /checklists/:id** (admin, staff): the complete submission in one call:
+`{ id, status, parentName, dogName, phone, items[{ id, section, text, checked }], checkedCount, totalCount,
+reviewedBy, reviewedByName, reviewedAt, createdAt, updatedAt }`. 404 "Checklist not found".
+
+**PATCH /checklists/:id** (admin): `{ status: 'new' | 'reviewed' }`. `reviewed` sets reviewedBy/At; back to
+`new` clears them. Returns the same shape as GET /:id.
 
 ## 8. Business rules (exact algorithms)
 
@@ -966,6 +1006,10 @@ The app's axios client sends `Authorization: Bearer <accessToken>`, expects the 
 | 35 | GET | /waivers/:id | admin, staff | 200 Waiver |
 | 36 | GET | /waivers/:id/document | admin, staff (Bearer or ?token=) | 200 text/html |
 | 37 | PATCH | /waivers/:id | admin | 200 Waiver |
+| 38 | POST | /checklists | public (rate-limited) | 201 { id, createdAt } |
+| 39 | GET | /checklists | admin, staff | 200 List<ChecklistListItem> |
+| 40 | GET | /checklists/:id | admin, staff | 200 Checklist |
+| 41 | PATCH | /checklists/:id | admin | 200 Checklist |
 
 **Prompt to give the backend agent:**
 > Build the Node.js + TypeScript + Express + MongoDB (Mongoose) REST API described in `BACKEND_API_SPEC.md`

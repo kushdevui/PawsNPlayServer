@@ -3,7 +3,7 @@ import { isObjectId } from '../../utils/objectId.js';
 import { QUESTIONNAIRE_STATUSES } from './questionnaires.model.js';
 
 /**
- * Answers sent by the app's /know-your-dog form (Know Your Dog questionnaire, Nov 2026) as a JSON string in `answers`.
+ * Answers sent by the app's /know-your-dog form (Know Your Dog questionnaire, final Dec 2026 PDF) as a JSON string in `answers`.
  * Only these keys are kept (unknown keys are dropped). Keys are listed in form order so the first
  * problem reported is the first one on the page. Max lengths follow the page's `maxlength` (cap 2000).
  */
@@ -59,6 +59,7 @@ export const answersSchema = z.object({
   // Health
   rabiesDate: date,
   comboVaccineDate: date,
+  puppyVaccinesDone: yesNo(CHECK),
   dewormingDate: date,
   tickFlea: text(200),
   skinIssues: text(300),
@@ -88,6 +89,7 @@ export const answersSchema = z.object({
   escapeRisk: text(300),
   barking: text(300),
   eatsObjects: text(300),
+  chewing: text(500),
   calmingTips: text(300),
   // Routine
   sleep: text(200),
@@ -95,13 +97,17 @@ export const answersSchema = z.object({
   exercise: text(200),
   anythingElse: text(2000),
   // Your requests for this stay
+  stayDates: text(500),
   trialVisit: text(300),
+  trialPreferredTime: text(200),
   keepSeparate: yesNo(CHECK),
   specialFood: text(500),
   extraMeal: yesNo(CHECK),
   ownBowls: yesNo(CHECK),
   bath: yesNo(CHECK),
   sendingItems: text(500),
+  photosOk: yesNo(CHECK),
+  updatesNumber: text(30),
   // Confirm
   confirmTrue: z.literal(true, { errorMap: () => ({ message: 'Please confirm that your answers are true.' }) }),
   signName: text(100), // optional: the app form no longer asks for it

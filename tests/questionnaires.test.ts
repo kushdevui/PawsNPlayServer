@@ -29,6 +29,12 @@ const validAnswers = (overrides: Record<string, unknown> = {}) => ({
   keepSeparate: 'no',
   bath: 'yes',
   sendingItems: 'Her bowl and blanket',
+  puppyVaccinesDone: 'yes',
+  chewing: 'Chews bed corners - a mattress is safer',
+  stayDates: 'Drop-off 12 Dec 11 am, pickup 15 Dec 5 pm',
+  trialPreferredTime: 'Saturday, 11 am',
+  photosOk: 'no',
+  updatesNumber: '9876543210',
   confirmTrue: true,
   signName: 'Asha Rao',
   signDate: '2026-11-26',
@@ -73,6 +79,10 @@ describe('POST /questionnaires (public)', () => {
       otherDogs: 'Barks at big dogs at first, fine after a sniff',
       keepSeparate: 'no',
       sendingItems: 'Her bowl and blanket',
+      chewing: 'Chews bed corners - a mattress is safer',
+      stayDates: 'Drop-off 12 Dec 11 am, pickup 15 Dec 5 pm',
+      photosOk: 'no',
+      updatesNumber: '9876543210',
       confirmTrue: true,
     });
     expect(stored?.answers).not.toHaveProperty('unknownKey');

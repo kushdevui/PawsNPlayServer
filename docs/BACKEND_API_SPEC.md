@@ -599,7 +599,7 @@ The app then saves `{ kind, name, uri: url, mimeType, size, uploadedAt }` into `
 ### 7.12 Questionnaires ("Know Your Dog")
 
 > The form screen lives in the app (public route `/know-your-dog`, no login) and posts here. It follows the
-> "Paws N Play: Know Your Dog Questionnaire" (Nov 2026, 9 sections). Admins read submissions in the app at
+> "Paws N Play: Know Your Dog Questionnaire" (final, Dec 2026, 9 sections). Admins read submissions in the app at
 > `/admin/forms` (list) and `/admin/forms/[id]` (detail). The detail is **read-only** (the dog parent fills it) and is
 > loaded with **one call**, `GET /questionnaires/:id`; the only action is **Mark reviewed** (`PATCH` status).
 
@@ -621,11 +621,12 @@ field 40-2000 characters as on the page):
   - Food: `homeDiet, avoidFoods, eatingStyle`
   - With other dogs and with people: `otherDogs, withPeople, fightHistory, biteHistory, boardingBefore`
   - Triggers and quirks: `foodGuarding, toyGuarding, placeGuarding, noiseFear, aloneBehaviour, handlingDislikes,
-    escapeRisk, barking, eatsObjects, calmingTips`
+    escapeRisk, barking, eatsObjects, chewing, calmingTips`
   - Routine: `sleep, toilet, exercise, anythingElse`
-  - Your requests for this stay: `trialVisit, specialFood, sendingItems`
-- **Optional yes/no:** `standardMealOk` (Food); `keepSeparate, extraMeal` (extra ₹150 per meal), `ownBowls`,
-  `bath` (extra ₹750) (Your requests for this stay). **Dates** (`YYYY-MM-DD`): `rabiesDate, comboVaccineDate,
+  - Your requests for this stay: `stayDates` (drop-off and pickup dates and times), `trialVisit`, `trialPreferredTime`,
+    `specialFood`, `sendingItems`, `updatesNumber` (number for video updates, max 30)
+- **Optional yes/no:** `puppyVaccinesDone` (Health: puppy's first course of vaccinations complete); `standardMealOk` (Food); `keepSeparate, extraMeal` (extra ₹150 per meal), `ownBowls`,
+  `bath` (extra ₹750), `photosOk` (OK to share photos and videos on Instagram and WhatsApp) (Your requests for this stay). **Dates** (`YYYY-MM-DD`): `rabiesDate, comboVaccineDate,
   dewormingDate, signDate`.
 - **Earlier form (before Nov 2026):** `with_<key>` / `with_<key>_note` ratings and `breedsDislike` are no longer
   accepted (dropped like any unknown key). Stored submissions keep them; the app shows them under "Earlier form answers".
@@ -668,7 +669,7 @@ to `new` clears them. `200 { data: Questionnaire }`. The app only sends `{ "stat
 ### 7.13 Waivers ("Boarding Consent & Waiver")
 
 > Dog parents sign online at `pawsnplaywithme.com/waiver` (an app screen). The text is versioned on the server
-> (`src/modules/waivers/content/v2026-11-30.ts`, transcribed word for word from the updated 8-page PDF; the first
+> (`src/modules/waivers/content/v2026-12-01.ts`, transcribed word for word from the final 8-page PDF; the first
 > version `v2026-11.ts` is kept because earlier signatures reference it) and the app renders it from
 > the API. **Legal review recommended** before relying on it - in particular the online checkbox wording (the
 > `acceptOtherTerms` label is the only text not printed in the PDF) and electronic signature requirements.
@@ -681,8 +682,8 @@ snapshot.
 `ETag: "<contentHash>"`, `Cache-Control: public, max-age=300` (304 on `If-None-Match`).
 ```json
 { "data": {
-  "version": "2026-11-30", "contentHash": "<64 hex>",
-  "content": { "version": "2026-11-30", "title": "Paws N Play: Boarding Consent & Waiver", "intro": ["**Please read ...**", "..."],
+  "version": "2026-12-01", "contentHash": "<64 hex>",
+  "content": { "version": "2026-12-01", "title": "Paws N Play: Boarding Consent & Waiver", "intro": ["**Please read ...**", "..."],
     "parts": [ { "id": "how-we-work", "label": "Part A", "title": "How we work", "blocks": [ ... ] }, ... ] },
   "consents": [ { "key": "confirm1", "label": "I am the dog’s pet parent, ...", "shortLabel": "I am the pet parent (or authorised) and over 18", "required": true }, ... ]
 } }
@@ -706,7 +707,7 @@ Instagram or WhatsApp.").
 
 #### `POST /waivers` - public, JSON, rate-limited per IP (5 / hour, 20 / day: `WAIVER_RATE_PER_HOUR` / `_PER_DAY`)
 ```json
-{ "version": "2026-11-30", "contentHash": "<from /waivers/current>",
+{ "version": "2026-12-01", "contentHash": "<from /waivers/current>",
   "parentName": "Asha Rao", "dogName": "Kaju", "phone": "+91 98765 43210",
   "consents": { "confirm1": true, "...": true, "finalAgreement": true, "photosOptOut": false },
   "typedSignature": "Asha Rao",
@@ -724,7 +725,7 @@ Checks, in order (first failure wins):
    `0..width` / `0..height`, drawing at least 20 px across -> otherwise `"Please sign in the box."`. Clamp points to the box in the app.
 7. `questionnaireId` (optional) must exist -> `"We couldn’t find that Know Your Dog form."`
 
-`201 { "data": { "id": "...", "signedAt": "<ISO, server time>", "version": "2026-11-30" } }`
+`201 { "data": { "id": "...", "signedAt": "<ISO, server time>", "version": "2026-12-01" } }`
 
 **Audit trail stored with every signature (immutable):** `version`, `contentHash`, a full `snapshot` of the content and
 consent labels shown, the consents, `parentName`, `dogName`, `phone`, `typedSignature`, the drawn `signature` (strokes)
@@ -735,12 +736,12 @@ plus a server-made `signatureSvg`, `signedAt` (server time), `ipHash` (HMAC-SHA2
 Query: `search` (parent name, dog name, phone), `from`/`to` (ISO, on `signedAt`, `[from, to)`), `page`, `limit`. Newest first.
 ```json
 { "id": "...", "signedAt": "<ISO>", "parentName": "Asha Rao", "dogName": "Kaju", "phone": "+91 98765 43210",
-  "version": "2026-11-30", "photosOptOut": false, "questionnaireId": null, "dogId": null }
+  "version": "2026-12-01", "photosOptOut": false, "questionnaireId": null, "dogId": null }
 ```
 
 #### `GET /waivers/:id` - admin, staff · 404 `"Waiver not found"`
 ```json
-{ "id": "...", "status": "signed", "version": "2026-11-30", "contentHash": "...", "signedAt": "<ISO>",
+{ "id": "...", "status": "signed", "version": "2026-12-01", "contentHash": "...", "signedAt": "<ISO>",
   "parentName": "...", "dogName": "...", "phone": "...",
   "consents": [ { "key": "confirm1", "label": "<label from the stored snapshot>", "required": true, "value": true }, ... ],
   "photosOptOut": false, "typedSignature": "...", "signature": { "width": 320, "height": 120, "strokes": [...] },

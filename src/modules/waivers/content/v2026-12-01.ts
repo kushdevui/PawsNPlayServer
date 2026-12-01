@@ -1,11 +1,14 @@
 import type { WaiverConsent, WaiverContent, WaiverDefinition } from './types.js';
 
 /**
- * "Paws N Play: Boarding Consent & Waiver", version 2026-11-30.
- * Transcribed word for word from the updated 8-page PDF (punctuation, ₹ amounts and typographic quotes kept).
+ * "Paws N Play: Boarding Consent & Waiver", version 2026-12-01.
+ * Transcribed word for word from the final 8-page PDF (punctuation, ₹ amounts and typographic quotes kept).
  * Changes from 2026-11: intro no longer names the LLP; grooming ends with an italic note ("If you’d like one, please
- * add it when you book."); "Payment and cancellation" now states the no-refund and rescheduling terms; the trial visit
- * gets an italic note with its price; deworming is "within the last three months" (Part A card and confirmation 3).
+ * add it when you book."); "Payment and cancellation" states the no-refund and rescheduling terms; the trial visit card
+ * explains why it matters, one visit or two, and the 10 am to 2 pm start, with its price as a note; deworming is
+ * "within the last three months" (Part A card and confirmation 3); "Stays beyond your booking" became "Drop-off, pickup
+ * and extra time" (10 am to 6 pm, walk-in rates ₹500 / ₹950). The PDF's "Before the stay, continued" heading is only a
+ * page break, so those cards stay in "Before the stay".
  * DO NOT EDIT: signed waivers reference this exact text by version + contentHash. Publish a new version instead.
  */
 const CONFIRM_ITEMS = [
@@ -37,7 +40,7 @@ const FINAL_AGREEMENT =
   'I have read and understood Part A and Part B, and I agree to them for this stay and for later stays of the same dog.';
 
 const content: WaiverContent = {
-  version: '2026-11-30',
+  version: '2026-12-01',
   title: 'Paws N Play: Boarding Consent & Waiver',
   intro: [
     '**Please read this before your dog’s first stay with us. It takes about five minutes.**',
@@ -103,8 +106,13 @@ const content: WaiverContent = {
       blocks: [
         {
           type: 'card',
-          text: '**Trial visit, strongly recommended.** Before a first overnight stay, bring your dog for one visit of 3 to 4 hours so they get to know the space, the staff and the other dogs. Booking ahead leaves time for this. Regular guests don’t need one.',
-          note: 'Trial visits are charged as per our rate card: ₹400 for a half day (up to 4 hours) or ₹750 for a full day (up to 9 hours).',
+          text: '**Trial visit, strongly recommended.** Before a first overnight stay, bring your dog for at least one visit of 3 to 4 hours. Booking ahead leaves time for this. Regular guests don’t need one.',
+          items: [
+            '**Why it matters.** A new place, new people and a group of resident dogs is a lot to take in at once. A trial lets your dog meet everyone calmly before their first night, and shows us how they settle so we can plan their room and playmates.',
+            '**One visit, sometimes two.** One trial is the minimum. Depending on how your dog settles, we may recommend a second one. We can only tell after we have seen them on the first visit.',
+            '**Start between 10 am and 2 pm.** Dogs need daylight hours together to get used to each other, so the earlier you start, the more time your dog gets with the resident dogs. Evenings are not recommended: resident dogs have their guard up and are more territorial then, so a first meeting is less likely to go well.',
+          ],
+          note: 'Trial visits are booked ahead and charged as per our rate card: ₹400 for up to 4 hours or ₹750 for up to 9 hours.',
         },
         {
           type: 'card',
@@ -232,11 +240,11 @@ const content: WaiverContent = {
         },
         {
           type: 'rates',
-          title: 'Stays beyond your booking',
-          text: 'Any time your dog stays beyond what you have booked and paid for is charged as per our rate card. For example:',
+          title: 'Drop-off, pickup and extra time',
+          text: 'Drop-off and pickup are between 10 am and 6 pm. If you need an earlier or later time, please reach out in advance and we will try to accommodate you if possible. Any time your dog stays beyond what you have booked and paid for is charged at our walk-in rates:',
           items: [
-            { price: '₹400', label: 'Half day, up to 4 hours' },
-            { price: '₹750', label: 'Full day of daycare, up to 9 hours' },
+            { price: '₹500', label: 'Up to 4 hours' },
+            { price: '₹950', label: 'Up to 9 hours' },
           ],
         },
       ],
@@ -292,7 +300,7 @@ const consents: WaiverConsent[] = [
   },
   {
     key: 'acceptOtherTerms',
-    label: 'I agree to “Other things you agree to”, including “Stays beyond your booking”.',
+    label: 'I agree to “Other things you agree to”, including “Drop-off, pickup and extra time”.',
     shortLabel: 'I agree to the other things listed',
     required: true,
   },
@@ -310,4 +318,4 @@ const consents: WaiverConsent[] = [
   },
 ];
 
-export const WAIVER_2026_11_30: WaiverDefinition = { content, consents };
+export const WAIVER_2026_12_01: WaiverDefinition = { content, consents };

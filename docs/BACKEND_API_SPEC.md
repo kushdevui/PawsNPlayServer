@@ -803,6 +803,40 @@ reviewedBy, reviewedByName, reviewedAt, createdAt, updatedAt }`. 404 "Checklist 
 **PATCH /checklists/:id** (admin): `{ status: 'new' | 'reviewed' }`. `reviewed` sets reviewedBy/At; back to
 `new` clears them. Returns the same shape as GET /:id.
 
+### 7.15 Dog parent app (role `user`)
+
+Dog parents sign up (`POST /auth/register`, phone asked by the app), add and edit their dogs, see which days have
+space, request stays and see their stays and payments. Everything is scoped to dogs whose `ownerId` is the caller;
+other families' dogs and stays answer 404.
+
+**Linking by phone.** Dogs the team created with the same phone number (last 10 digits) and no owner yet are given
+to the user at sign-up, when they change their phone (`PATCH /me`), and every time they open `GET /me/dogs`.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /me/dogs | user | their active dogs by name, `Dog` without `notes` (the team's internal notes) |
+| POST | /me/dogs | user | same fields as `POST /dogs` except `ownerId`, `ownerName`, `ownerPhone`, `status`, `notes` (owner comes from the profile; 422 "Please add your phone number in your profile first." without one) -> `201 Dog` |
+| GET | /me/dogs/:id | user | own dog only (404 otherwise) |
+| PATCH | /me/dogs/:id | user | partial update, same fields as POST; `documents` replaces the list |
+| GET | /me/bookings | user | `scope` = upcoming (pending, confirmed, checked in; soonest first) / past (checked out, cancelled; newest first) / all; `Booking` items incl. payments |
+| POST | /me/bookings | user | `{ dogId, checkInDate, checkOutDate, notes? }` (local `YYYY-MM-DD`); check-in/out at the facility's default times, price = settings price per night -> `201 Booking` with `status: pending`, `source: app` |
+| GET | /me/bookings/:id | user | one stay with payments and balance (view only) |
+| POST | /me/bookings/:id/cancel | user | only while `pending` (422 INVALID_STATE otherwise) -> `Booking` |
+| GET | /availability | any signed-in | `from`, `to` (`YYYY-MM-DD`, `to` exclusive, max 92 days) -> `{ days[{ date, status: available\|few\|full\|past }], checkInTime, checkOutTime, pricePerNight, currency, maxNights }` |
+
+**Request rules** (422 messages): "Choose a dog." (not theirs), "Check-out must be after check-in.", "Check-in cannot
+be in the past.", "For stays longer than 60 nights, please contact us.", `DOG_ALREADY_BOOKED` "{dog} already has a
+booking or request in these dates.", `CAPACITY_FULL` "Sorry, we are full for part of these dates. Please choose other
+dates." (any night already at capacity with confirmed / checked-in stays).
+
+**Pending requests don't hold a spot.** The team confirms (`PATCH /bookings/:id/status { status: 'confirmed' }`,
+which now checks capacity for every night: 422 `CAPACITY_FULL`) or declines (`cancelled`).
+
+**Availability** per local day = peak confirmed + checked-in dogs that day: `full` at capacity, `few` when 20% of
+capacity or fewer spots are left (at least 1), else `available`; days before today are `past`. No counts or names.
+
+`POST /uploads` is open to role `user` too (vaccination records for their dogs).
+
 ## 8. Business rules (exact algorithms)
 
 Let `OCCUPYING = {confirmed, checked_in}` and `OPEN = {pending, confirmed, checked_in}`.
@@ -1010,6 +1044,15 @@ The app's axios client sends `Authorization: Bearer <accessToken>`, expects the 
 | 39 | GET | /checklists | admin, staff | 200 List<ChecklistListItem> |
 | 40 | GET | /checklists/:id | admin, staff | 200 Checklist |
 | 41 | PATCH | /checklists/:id | admin | 200 Checklist |
+| 42 | GET | /me/dogs | user | 200 List<Dog> (no notes) |
+| 43 | POST | /me/dogs | user | 201 Dog |
+| 44 | GET | /me/dogs/:id | user | 200 Dog |
+| 45 | PATCH | /me/dogs/:id | user | 200 Dog |
+| 46 | GET | /me/bookings | user | 200 List<Booking> |
+| 47 | POST | /me/bookings | user | 201 Booking (pending) |
+| 48 | GET | /me/bookings/:id | user | 200 Booking |
+| 49 | POST | /me/bookings/:id/cancel | user | 200 Booking |
+| 50 | GET | /availability | any signed-in | 200 Availability |
 
 **Prompt to give the backend agent:**
 > Build the Node.js + TypeScript + Express + MongoDB (Mongoose) REST API described in `BACKEND_API_SPEC.md`

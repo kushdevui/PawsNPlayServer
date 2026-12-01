@@ -3,6 +3,7 @@ import type { HydratedDocument } from 'mongoose';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { isObjectId } from '../../utils/objectId.js';
+import { linkDogsByPhone } from '../customer/customer.service.js';
 import { UserModel, type UserDoc } from '../users/users.model.js';
 import { serializeUser, type PublicUser } from '../users/users.serializer.js';
 import type { LoginBody, RegisterBody, UpdateMeBody } from './auth.schema.js';
@@ -76,6 +77,8 @@ export async function register(input: RegisterBody, userAgent?: string): Promise
     if (isDuplicateKeyError(err)) throw emailTaken(); // two sign-ups racing for one email
     throw err;
   }
+  // Dogs the team already created with this phone number become theirs.
+  await linkDogsByPhone(user._id.toHexString(), user.phone);
   return issueTokens(user, userAgent);
 }
 
@@ -134,5 +137,6 @@ export async function updateMe(userId: string, changes: UpdateMeBody): Promise<P
       ? await UserModel.findById(userId)
       : await UserModel.findByIdAndUpdate(userId, { $set: update }, { new: true, runValidators: true });
   if (!user) throw AppError.unauthorized();
+  if (update.phone && user.role === 'user') await linkDogsByPhone(userId, user.phone);
   return serializeUser(user);
 }

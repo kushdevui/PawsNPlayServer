@@ -643,6 +643,121 @@
           "updatedAt": "ISO"
         }
       }
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/dogs",
+      "roles": [
+        "user"
+      ],
+      "notes": "Own active dogs; team-created dogs with the same phone (last 10 digits, no owner yet) are linked first. `notes` is never returned.",
+      "response": "List<Dog without notes>"
+    },
+    {
+      "group": "customer",
+      "method": "POST",
+      "path": "/me/dogs",
+      "roles": [
+        "user"
+      ],
+      "body": "Dog fields except ownerId, ownerName, ownerPhone, status, notes",
+      "response": "201 Dog"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/dogs/:id",
+      "roles": [
+        "user"
+      ],
+      "response": "Dog without notes"
+    },
+    {
+      "group": "customer",
+      "method": "PATCH",
+      "path": "/me/dogs/:id",
+      "roles": [
+        "user"
+      ],
+      "body": "partial, same fields as POST",
+      "response": "Dog without notes"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/bookings",
+      "roles": [
+        "user"
+      ],
+      "query": {
+        "scope": "upcoming|past|all (default all)"
+      },
+      "response": "List<Booking>"
+    },
+    {
+      "group": "customer",
+      "method": "POST",
+      "path": "/me/bookings",
+      "roles": [
+        "user"
+      ],
+      "body": {
+        "dogId": "own dog id",
+        "checkInDate": "YYYY-MM-DD",
+        "checkOutDate": "YYYY-MM-DD",
+        "notes": "string <= 1000, optional"
+      },
+      "notes": "status pending, source app, facility default times, settings price; 422 DOG_ALREADY_BOOKED / CAPACITY_FULL",
+      "response": "201 Booking"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/bookings/:id",
+      "roles": [
+        "user"
+      ],
+      "response": "Booking"
+    },
+    {
+      "group": "customer",
+      "method": "POST",
+      "path": "/me/bookings/:id/cancel",
+      "roles": [
+        "user"
+      ],
+      "notes": "only while pending, else 422 INVALID_STATE",
+      "response": "Booking"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/availability",
+      "roles": [
+        "admin",
+        "staff",
+        "user"
+      ],
+      "query": {
+        "from": "YYYY-MM-DD",
+        "to": "YYYY-MM-DD (exclusive, max 92 days)"
+      },
+      "response": {
+        "data": {
+          "days": [
+            {
+              "date": "YYYY-MM-DD",
+              "status": "available|few|full|past"
+            }
+          ],
+          "checkInTime": "HH:mm",
+          "checkOutTime": "HH:mm",
+          "pricePerNight": "number",
+          "currency": "string",
+          "maxNights": 60
+        }
+      }
     }
   ]
 }

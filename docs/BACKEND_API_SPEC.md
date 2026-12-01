@@ -765,6 +765,44 @@ No DELETE (405). `200 { data: Waiver }`
 
 ---
 
+### 7.14 Drop-off checklists (step 3, app screen `/checklist`)
+
+The dog parent ticks the drop-off checklist on the public `/checklist` page, enters their name, the dog's name
+and a phone number, and sends it. The team reads it in admin (Drop-off checklists) and marks it reviewed.
+
+**POST /checklists** (public, JSON, rate-limited per IP with the questionnaire limits: 5/hour, 20/day)
+
+```json
+{
+  "parentName": "Asha Rao",
+  "dogName": "Kaju",
+  "phone": "+91 98765 43210",
+  "items": [
+    { "id": "waiver", "section": "Paperwork", "text": "Boarding Consent & Waiver signed", "checked": true },
+    { "id": "leash", "section": "What you are sending with your dog", "text": "Collar and leash", "checked": false }
+  ],
+  "website": ""
+}
+```
+
+- `parentName` (1-100), `dogName` (1-60) required; `phone` must match `^[0-9+\- ]{7,20}$`.
+- `items`: 1-50 lines, every line on the page (ticked or not), ids unique. The text is stored as shown, so old
+  records stay readable when the list changes.
+- `website` is a honeypot: when filled the server answers `201` with a fake id and stores nothing.
+- `201 { id, createdAt }`. 422 messages: "Please enter your name.", "Please enter your dog's name.",
+  "Please enter a valid phone number.", "Please check the list and try again.". 429 when rate-limited.
+- No raw IP is stored, only an HMAC of it; the user agent is kept for the team (never returned).
+
+**GET /checklists** (admin, staff): `status` (new / reviewed, omit = all), `search` (dog, parent, phone), `page`,
+`limit`; newest first. Items `{ id, status, createdAt, parentName, dogName, phone, checkedCount, totalCount }`.
+
+**GET /checklists/:id** (admin, staff): the complete submission in one call:
+`{ id, status, parentName, dogName, phone, items[{ id, section, text, checked }], checkedCount, totalCount,
+reviewedBy, reviewedByName, reviewedAt, createdAt, updatedAt }`. 404 "Checklist not found".
+
+**PATCH /checklists/:id** (admin): `{ status: 'new' | 'reviewed' }`. `reviewed` sets reviewedBy/At; back to
+`new` clears them. Returns the same shape as GET /:id.
+
 ## 8. Business rules (exact algorithms)
 
 Let `OCCUPYING = {confirmed, checked_in}` and `OPEN = {pending, confirmed, checked_in}`.
@@ -968,6 +1006,10 @@ The app's axios client sends `Authorization: Bearer <accessToken>`, expects the 
 | 35 | GET | /waivers/:id | admin, staff | 200 Waiver |
 | 36 | GET | /waivers/:id/document | admin, staff (Bearer or ?token=) | 200 text/html |
 | 37 | PATCH | /waivers/:id | admin | 200 Waiver |
+| 38 | POST | /checklists | public (rate-limited) | 201 { id, createdAt } |
+| 39 | GET | /checklists | admin, staff | 200 List<ChecklistListItem> |
+| 40 | GET | /checklists/:id | admin, staff | 200 Checklist |
+| 41 | PATCH | /checklists/:id | admin | 200 Checklist |
 
 **Prompt to give the backend agent:**
 > Build the Node.js + TypeScript + Express + MongoDB (Mongoose) REST API described in `BACKEND_API_SPEC.md`

@@ -107,6 +107,15 @@ Owners use it to send their dog's details before a stay; this server only stores
 curl -s "$API/questionnaires?status=new" -H "$(H $ADMIN)" | jq '.data[] | {dogName, ownerName, ownerPhone}'
 ```
 
+### Drop-off checklist
+Step 3 before a stay (app route `/checklist`). The dog parent enters their name, the dog's name and a phone number,
+ticks the list and sends it as JSON to the public `POST /api/v1/checklists` (same per-IP limits as the questionnaire).
+Every line is stored with its text and tick. Admins and staff read them with `GET /api/v1/checklists` and
+`GET /api/v1/checklists/:id`; admins mark them reviewed with `PATCH`. Spec §7.14 has the details.
+```sh
+curl -s "$API/checklists?status=new" -H "$(H $ADMIN)" | jq '.data[] | {dogName, parentName, checkedCount, totalCount}'
+```
+
 ### Boarding Consent & Waiver
 Dog parents sign the waiver online at `/waiver` (an app screen). The legal text is versioned in
 `src/modules/waivers/content/` (currently `v2026-12-01.ts`, transcribed word for word from the final PDF; `v2026-11.ts` stays for older signatures) and served by the public
@@ -205,6 +214,7 @@ src/
     uploads/                     # POST /uploads (multer) + storage providers
     questionnaires/              # public "Know Your Dog" submissions + admin/staff review
     waivers/                     # versioned waiver text (content/), online signing, printable record
+    checklists/                  # public drop-off checklist submissions + admin/staff review
 scripts/seed.ts                  # npm run seed
 seed/                            # copy of PawsNPlayRender/mock/data/{users,dogs,bookings,settings}.json
 tests/                           # Vitest + Supertest

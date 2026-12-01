@@ -43,3 +43,11 @@ export const nightsBetween = (checkIn: Date, checkOut: Date, tz: string): number
 
 /** True for a valid IANA timezone name. */
 export const isValidTimezone = (tz: string): boolean => DateTime.local().setZone(tz).isValid;
+
+/** Instant for a local YYYY-MM-DD at a local HH:mm (e.g. the facility's default check-in time). */
+export function localDateTime(key: string, hhmm: string, tz: string): Date | null {
+  const day = parseDateKey(key, tz);
+  if (!day) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  return DateTime.fromJSDate(day, { zone: tz }).set({ hour: h ?? 0, minute: m ?? 0 }).toJSDate();
+}

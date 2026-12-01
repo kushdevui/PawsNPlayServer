@@ -90,6 +90,21 @@ Full rules: `docs/BACKEND_API_SPEC.md` §7.13.
 
 Full rules: `docs/BACKEND_API_SPEC.md` §7.14.
 
+## Dog parent app (role `user`)
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /me/dogs | user | dog parent's own active dogs (`Dog` without `notes`); links team-created dogs with the same phone first |
+| POST | /me/dogs | user | `Dog` fields minus ownerId/ownerName/ownerPhone/status/notes (owner from profile) -> `201 Dog` |
+| GET | /me/dogs/:id | user | own dog only (404 otherwise) |
+| PATCH | /me/dogs/:id | user | partial update, same fields as POST |
+| GET | /me/bookings | user | `scope` = upcoming / past / all; own stays with payments (view only) |
+| POST | /me/bookings | user | `{dogId, checkInDate, checkOutDate, notes?}` (YYYY-MM-DD) -> `201 Booking` status `pending`, source `app`; 422 DOG_ALREADY_BOOKED / CAPACITY_FULL / messages |
+| GET | /me/bookings/:id | user | one own stay |
+| POST | /me/bookings/:id/cancel | user | only while pending (422 INVALID_STATE) |
+| GET | /availability | any signed-in | `from`, `to` (max 92 days) -> `{days[{date, status: available\|few\|full\|past}], checkInTime, checkOutTime, pricePerNight, currency, maxNights}` |
+
+Confirming a pending request (`PATCH /bookings/:id/status {status: confirmed}`) checks capacity. Full rules: `docs/BACKEND_API_SPEC.md` §7.15.
+
 ## Booking money fields (derived by server)
 - `amountPaid` = Σ advances + payments − refunds
 - `balanceDue` = (cancelled ? 0 : totalAmount) − amountPaid (negative = to refund)

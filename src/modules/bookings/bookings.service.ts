@@ -198,6 +198,17 @@ export async function updateStatus(caller: AuthUser, id: string, status: unknown
         throw AppError.rule('CAPACITY_FULL', `Boarding is full (${settings.capacity} dogs checked in).`);
       }
     }
+    if (target === 'confirmed') {
+      // Approving a dog parent's request: it starts holding a spot, so every night must still have space.
+      const settings = await loadSettings();
+      const peak = await peakFor(booking.checkIn, booking.checkOut);
+      if (peak >= settings.capacity) {
+        throw AppError.rule('CAPACITY_FULL', `Boarding is full (${settings.capacity} dogs) for part of these dates.`, {
+          peak,
+          capacity: settings.capacity,
+        });
+      }
+    }
     // Conditional write: if the status changed meanwhile nothing is written.
     const saved = await BookingModel.findOneAndUpdate(
       { _id: booking._id, status: booking.status },
@@ -210,8 +221,8 @@ export async function updateStatus(caller: AuthUser, id: string, status: unknown
     if (!saved) throw AppError.rule('INVALID_STATE', 'This booking was just changed. Refresh and try again.');
     return saved;
   };
-  // Check-in competes for capacity, so it takes the facility lock; other transitions don't need it.
-  const saved = status === 'checked_in' ? await withFacilityLock(run) : await run();
+  // Check-in and confirming a request compete for capacity, so they take the facility lock.
+  const saved = status === 'checked_in' || status === 'confirmed' ? await withFacilityLock(run) : await run();
   return withDog(saved);
 }
 

@@ -863,6 +863,36 @@ Admin bookings (`POST /bookings`) are not blocked by rules.
 | PATCH | /notices/:id | admin | any of the fields -> `Notice` |
 | DELETE | /notices/:id | admin | `{ id }` |
 
+### 7.17 Phone + OTP login (all roles)
+
+Everyone (admin, staff, dog parents) can log in with their mobile number and a 6-digit code. **Email + password
+login (`POST /auth/login`) keeps working** and nothing is removed: existing users, dogs, bookings and payments are
+unchanged.
+
+**Providers** (`OTP_PROVIDER`, API env): `firebase` - the app does Firebase phone sign-in (Firebase sends the SMS)
+and sends the Firebase **ID token**; the API checks it against Google's public keys (RS256, `aud` = project id,
+`iss` = `https://securetoken.google.com/<project id>`, `sign_in_provider` = `phone`, signed in within 10 minutes).
+Needs only `FIREBASE_PROJECT_ID` (not a secret). `dev` - the API makes the code and writes it to its log (local
+testing; refused in production; `OTP_DEV_FIXED_CODE` pins it). `off` - email + password only. Default: `firebase`
+when `FIREBASE_PROJECT_ID` is set, else `dev`, or `off` in production.
+
+**Finding the account.** Users get `phoneKey` (last 10 digits of `phone`; filled for existing users at start-up)
+and `phoneVerifiedAt` (set the first time an OTP proves the number; cleared when the number changes). An account
+that already proved the number wins; otherwise the only account with it. Several unproven accounts with one number
+-> 409 `PHONE_AMBIGUOUS` (use email + password). `PATCH /me` refuses a number another account has proven (422
+`PHONE_TAKEN`); the same number written differently stays proven. Dogs are linked by phone (§7.15) only to a proven
+number. `passwordHash` may be null (accounts made by OTP sign-up); they can't use email + password.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /auth/otp/config | public | `{ provider: firebase\|dev\|off }` |
+| POST | /auth/otp/request | public | dev only: `{ phone }` -> `{ sent, resendAfterSeconds: 30 }`; 429 `OTP_TOO_SOON` within 30 s; 422 `OTP_WRONG_PROVIDER` when firebase; 503 `OTP_UNAVAILABLE` when off |
+| POST | /auth/otp/verify | public | firebase `{ firebaseIdToken }` / dev `{ phone, code }` -> `{ status: 'signed_in', accessToken, refreshToken, user }` (same as login) or `{ status: 'needs_signup', signupToken (15 min), phone }`. 401 `OTP_INVALID` / `OTP_EXPIRED`, 429 `OTP_TOO_MANY_ATTEMPTS` (5 wrong codes), 409 `PHONE_AMBIGUOUS`, 403 `ACCOUNT_INACTIVE` |
+| POST | /auth/otp/signup | public | `{ signupToken, name, email }` -> `201 AuthResponse`, new role `user` with the proven phone, no password; links their dogs. 422 `EMAIL_TAKEN`, 409 `PHONE_TAKEN`, 401 `OTP_EXPIRED` |
+
+Rate limit: `OTP_RATE_PER_15_MIN` (default 10) per IP on request / verify / signup. Codes (dev) are hashed,
+expire after 5 minutes (`otp_codes`, TTL index).
+
 ## 8. Business rules (exact algorithms)
 
 Let `OCCUPYING = {confirmed, checked_in}` and `OPEN = {pending, confirmed, checked_in}`.
@@ -1086,6 +1116,10 @@ The app's axios client sends `Authorization: Bearer <accessToken>`, expects the 
 | 55 | POST | /notices | admin | 201 Notice |
 | 56 | PATCH | /notices/:id | admin | 200 Notice |
 | 57 | DELETE | /notices/:id | admin | 200 { id } |
+| 58 | GET | /auth/otp/config | public | 200 { provider } |
+| 59 | POST | /auth/otp/request | public | 200 { sent, resendAfterSeconds } |
+| 60 | POST | /auth/otp/verify | public | 200 signed_in AuthResponse \| needs_signup |
+| 61 | POST | /auth/otp/signup | public | 201 AuthResponse |
 
 **Prompt to give the backend agent:**
 > Build the Node.js + TypeScript + Express + MongoDB (Mongoose) REST API described in `BACKEND_API_SPEC.md`

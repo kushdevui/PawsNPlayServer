@@ -33,12 +33,15 @@ const toOwnerDog = (d: DogDoc): OwnerDog => {
 export const phoneKey = (phone: string | null | undefined): string => (phone ?? '').replace(/\D/g, '').slice(-10);
 
 /**
- * Gives the user every dog the team created with their phone number and no owner yet. Runs at sign-up,
- * when the phone changes, and whenever the user opens their dogs (so dogs added later by the team show up).
+ * Gives the user every dog the team created with their phone number and no owner yet - only once the number is
+ * proven with an OTP (phoneVerifiedAt), so nobody can claim dogs by typing someone else's number. Runs at OTP
+ * login / sign-up and whenever the user opens their dogs (so dogs added later by the team show up).
  */
 export async function linkDogsByPhone(userId: string, phone: string | null | undefined): Promise<number> {
   const key = phoneKey(phone);
   if (key.length < 10) return 0;
+  const owner = await UserModel.findById(userId, { phoneKey: 1, phoneVerifiedAt: 1 }).lean();
+  if (!owner?.phoneVerifiedAt || owner.phoneKey !== key) return 0;
   const candidates = await DogModel.find({ ownerId: null }, { ownerPhone: 1 }).lean();
   const ids = candidates.filter((d) => phoneKey(d.ownerPhone) === key).map((d) => d._id);
   if (ids.length === 0) return 0;

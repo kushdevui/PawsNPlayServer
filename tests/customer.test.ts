@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { env } from '../src/config/env.js';
 import { DogModel } from '../src/modules/dogs/dogs.model.js';
 import { SETTINGS_ID, SettingsModel } from '../src/modules/settings/settings.model.js';
 import { app, as, expectError, seededWorld, tokenFor, type Clients } from './helpers.js';
@@ -169,14 +170,24 @@ describe('/me/bookings (dog parent)', () => {
   });
 });
 
-describe('sign-up links dogs by phone', () => {
-  it('a new account with a matching phone gets those dogs', async () => {
+describe('dogs are linked by phone once the number is proven', () => {
+  it('password sign-up does not link; the first OTP login with that number does', async () => {
     const res = await request(app)
       .post('/api/v1/auth/register')
       .send({ name: 'Max Parent', email: 'max.parent@example.com', password: 'password123', phone: '9820011111' });
     expect(res.status).toBe(201);
     const me = as(res.body.data.accessToken as string);
-    const dogs = await me.get('/me/dogs');
-    expect(dogs.body.data.map((d: { name: string }) => d.name)).toEqual(['Max']);
+    expect((await me.get('/me/dogs')).body.data).toEqual([]);
+
+    const fixed = env.OTP_DEV_FIXED_CODE;
+    env.OTP_DEV_FIXED_CODE = '123456';
+    try {
+      await request(app).post('/api/v1/auth/otp/request').send({ phone: '9820011111' });
+      const otp = await request(app).post('/api/v1/auth/otp/verify').send({ phone: '9820011111', code: '123456' });
+      expect(otp.body.data).toMatchObject({ status: 'signed_in', user: { email: 'max.parent@example.com' } });
+      expect((await me.get('/me/dogs')).body.data.map((d: { name: string }) => d.name)).toEqual(['Max']);
+    } finally {
+      env.OTP_DEV_FIXED_CODE = fixed;
+    }
   });
 });

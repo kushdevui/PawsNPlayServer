@@ -107,6 +107,17 @@ Owners use it to send their dog's details before a stay; this server only stores
 curl -s "$API/questionnaires?status=new" -H "$(H $ADMIN)" | jq '.data[] | {dogName, ownerName, ownerPhone}'
 ```
 
+### Phone + OTP login
+Everyone can log in with their mobile number and a 6-digit code; email + password keeps working. Set
+`FIREBASE_PROJECT_ID` (and the app's `EXPO_PUBLIC_FIREBASE_*`) to use Firebase phone auth; without it the API uses
+the `dev` provider locally (the code is written to this log: look for `[dev OTP]`) and `off` in production.
+Existing users get `phoneKey` filled at start-up; nothing else in the data changes. Spec §7.17.
+```sh
+curl -s -X POST $API/auth/otp/request -H 'Content-Type: application/json' -d '{"phone":"9810000002"}'
+# read the code from the server log, then:
+curl -s -X POST $API/auth/otp/verify -H 'Content-Type: application/json' -d '{"phone":"9810000002","code":"123456"}' | jq .data.status
+```
+
 ### Dog parent app (role `user`)
 Dog parents sign up in the app and get their own screens. The phone number links dogs the team already created
 (last 10 digits, dogs with no owner yet) at sign-up, on a phone change and whenever they open their dogs.
@@ -230,6 +241,7 @@ src/
     waivers/                     # versioned waiver text (content/), online signing, printable record
     checklists/                  # public drop-off checklist submissions + admin/staff review
     customer/                    # dog parent routes: /me/dogs, /me/bookings, /availability
+    auth/otp/                    # phone + OTP login: Firebase ID token check, dev codes, sign-up
     calendar/                    # closed dates and special capacity (/calendar-rules) + per-night space check
     notices/                     # notice board (/notices)
 scripts/seed.ts                  # npm run seed

@@ -109,8 +109,12 @@ Full rules: `docs/BACKEND_API_SPEC.md` §7.14.
 | POST | /notices | admin | `{title, message, pinned?, showUntil?}` -> `201 Notice` |
 | PATCH | /notices/:id | admin | edit / pin |
 | DELETE | /notices/:id | admin | delete |
+| GET | /auth/otp/config | public | phone login provider: `{provider: firebase\|dev\|off}` |
+| POST | /auth/otp/request | public | dev provider only: `{phone}` -> code written to the API log |
+| POST | /auth/otp/verify | public | `{firebaseIdToken}` or `{phone, code}` -> `{status: signed_in, accessToken, refreshToken, user}` or `{status: needs_signup, signupToken, phone}` |
+| POST | /auth/otp/signup | public | `{signupToken, name, email}` -> `201 AuthResponse` (new dog parent, no password). Email + password login keeps working |
 
-Confirming a pending request (`PATCH /bookings/:id/status {status: confirmed}`) checks capacity. Full rules: `docs/BACKEND_API_SPEC.md` §7.15 and §7.16 (closed dates, special capacity, notice board).
+Confirming a pending request (`PATCH /bookings/:id/status {status: confirmed}`) checks capacity. Full rules: `docs/BACKEND_API_SPEC.md` §7.15, §7.16 (closed dates, special capacity, notice board) and §7.17 (phone + OTP login).
 
 ## Booking money fields (derived by server)
 - `amountPaid` = Σ advances + payments − refunds

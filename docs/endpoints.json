@@ -908,6 +908,76 @@
           "id": "string"
         }
       }
+    },
+    {
+      "group": "otp",
+      "method": "GET",
+      "path": "/auth/otp/config",
+      "roles": [
+        "public"
+      ],
+      "response": {
+        "data": {
+          "provider": "firebase|dev|off"
+        }
+      }
+    },
+    {
+      "group": "otp",
+      "method": "POST",
+      "path": "/auth/otp/request",
+      "roles": [
+        "public"
+      ],
+      "notes": "dev provider only; 30 s between codes",
+      "body": {
+        "phone": "mobile number"
+      },
+      "response": {
+        "data": {
+          "sent": true,
+          "resendAfterSeconds": 30
+        }
+      }
+    },
+    {
+      "group": "otp",
+      "method": "POST",
+      "path": "/auth/otp/verify",
+      "roles": [
+        "public"
+      ],
+      "body": {
+        "firebaseIdToken": "firebase provider",
+        "phone": "dev provider",
+        "code": "6 digits, dev provider"
+      },
+      "response": {
+        "data": {
+          "status": "signed_in|needs_signup",
+          "...": "AuthResponse when signed_in; signupToken + phone when needs_signup"
+        }
+      }
+    },
+    {
+      "group": "otp",
+      "method": "POST",
+      "path": "/auth/otp/signup",
+      "roles": [
+        "public"
+      ],
+      "body": {
+        "signupToken": "from verify",
+        "name": "1-100",
+        "email": "email"
+      },
+      "response": {
+        "data": {
+          "accessToken": "string",
+          "refreshToken": "string",
+          "user": "User"
+        }
+      }
     }
   ]
 }

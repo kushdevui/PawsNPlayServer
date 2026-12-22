@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../utils/AppError.js';
 import { isObjectId } from '../../utils/objectId.js';
 import { linkDogsByPhone } from '../customer/customer.service.js';
+import { phoneKey } from '../users/phone.js';
 import { UserModel, type UserDoc } from '../users/users.model.js';
 import { serializeUser, type PublicUser } from '../users/users.serializer.js';
 import type { LoginBody, RegisterBody, UpdateMeBody } from './auth.schema.js';
@@ -29,7 +30,7 @@ const isDuplicateKeyError = (err: unknown) =>
 
 export const hashPassword = (password: string) => bcrypt.hash(password, env.BCRYPT_COST);
 
-async function issueTokens(user: UserDocument, userAgent?: string): Promise<AuthResult> {
+export async function issueTokens(user: UserDocument, userAgent?: string): Promise<AuthResult> {
   const jti = newTokenId();
   const userId = user._id.toHexString();
   const refresh = signRefreshToken(userId, user.tokenVersion, jti.toHexString());
@@ -77,8 +78,7 @@ export async function register(input: RegisterBody, userAgent?: string): Promise
     if (isDuplicateKeyError(err)) throw emailTaken(); // two sign-ups racing for one email
     throw err;
   }
-  // Dogs the team already created with this phone number become theirs.
-  await linkDogsByPhone(user._id.toHexString(), user.phone);
+  // Dogs with this phone number are linked once the number is proven with an OTP login (otp.service).
   return issueTokens(user, userAgent);
 }
 
@@ -127,10 +127,20 @@ export async function getMe(userId: string): Promise<PublicUser> {
 
 /** Only name, phone and avatarUrl can change (the schema strips everything else). */
 export async function updateMe(userId: string, changes: UpdateMeBody): Promise<PublicUser> {
-  const update: Partial<Pick<UpdateMeBody, 'name' | 'phone' | 'avatarUrl'>> = {};
+  const update: Partial<Pick<UpdateMeBody, 'name' | 'phone' | 'avatarUrl'>> & { phoneVerifiedAt?: Date | null } = {};
   if (changes.name !== undefined) update.name = changes.name;
-  if (changes.phone !== undefined) update.phone = changes.phone;
   if (changes.avatarUrl !== undefined) update.avatarUrl = changes.avatarUrl;
+  if (changes.phone !== undefined) {
+    const current = await UserModel.findById(userId, { phoneKey: 1, phoneVerifiedAt: 1 }).lean();
+    if (!current) throw AppError.unauthorized();
+    const key = phoneKey(changes.phone);
+    if (key && key === current.phoneKey) {
+      update.phoneVerifiedAt = current.phoneVerifiedAt ?? null; // same number, written differently: still proven
+    } else if (key && (await UserModel.exists({ _id: { $ne: userId }, phoneKey: key, phoneVerifiedAt: { $ne: null } }))) {
+      throw new AppError(422, 'PHONE_TAKEN', 'This number is already used by another account.');
+    }
+    update.phone = changes.phone;
+  }
 
   const user =
     Object.keys(update).length === 0

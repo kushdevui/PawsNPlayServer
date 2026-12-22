@@ -56,6 +56,16 @@ const envSchema = z
     WAIVER_RATE_PER_HOUR: z.coerce.number().int().min(1).default(5),
     WAIVER_RATE_PER_DAY: z.coerce.number().int().min(1).default(20),
     LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
+    // Phone + OTP login (auth/otp). firebase: the app gets the code from Firebase and the API checks Firebase's
+    // signed ID token (needs FIREBASE_PROJECT_ID only, no secret). dev: the API makes the code and writes it
+    // to the log (local testing; refused in production). off: email + password only.
+    // Default: firebase when FIREBASE_PROJECT_ID is set, else dev outside production, else off.
+    OTP_PROVIDER: z.enum(['firebase', 'dev', 'off']).optional(),
+    FIREBASE_PROJECT_ID: z.string().trim().min(1).optional(),
+    // dev only: always use this code (e.g. 123456) instead of a random one.
+    OTP_DEV_FIXED_CODE: z.string().regex(/^\d{6}$/, 'must be 6 digits').optional(),
+    // OTP requests and checks allowed per IP per 15 minutes.
+    OTP_RATE_PER_15_MIN: z.coerce.number().int().min(1).default(10),
   })
   .superRefine((value, ctx) => {
     if (value.JWT_ACCESS_SECRET === value.JWT_REFRESH_SECRET) {
@@ -64,6 +74,12 @@ const envSchema = z
         path: ['JWT_REFRESH_SECRET'],
         message: 'must be different from JWT_ACCESS_SECRET',
       });
+    }
+    if (value.OTP_PROVIDER === 'firebase' && !value.FIREBASE_PROJECT_ID) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['FIREBASE_PROJECT_ID'], message: 'required when OTP_PROVIDER=firebase' });
+    }
+    if (value.NODE_ENV === 'production' && value.OTP_PROVIDER === 'dev') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['OTP_PROVIDER'], message: 'dev codes are only written to the log; use firebase or off in production' });
     }
     if (value.NODE_ENV === 'production') {
       for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
@@ -88,6 +104,11 @@ if (!parsed.success) {
 export const env = {
   ...parsed.data,
   LOG_LEVEL: parsed.data.LOG_LEVEL ?? (parsed.data.NODE_ENV === 'test' ? 'silent' : 'info'),
+  OTP_PROVIDER: (parsed.data.OTP_PROVIDER ??
+    (parsed.data.FIREBASE_PROJECT_ID ? 'firebase' : parsed.data.NODE_ENV === 'production' ? 'off' : 'dev')) as
+    | 'firebase'
+    | 'dev'
+    | 'off',
 };
 
 export type Env = typeof env;

@@ -91,6 +91,14 @@ describe('/me/bookings (dog parent)', () => {
     expect(mine.body.data.map((b: { id: string }) => b.id)).toContain(res.body.data.id);
   });
 
+  it('a 22 to 28 stay is 6 nights, from 10:00 on the 22nd to 18:00 on the 28th (also across a month end)', async () => {
+    const res = await request_({ checkInDate: '2027-03-22', checkOutDate: '2027-03-28' });
+    expect(res.body.data).toMatchObject({ nights: 6, checkIn: '2027-03-22T04:30:00.000Z', checkOut: '2027-03-28T12:30:00.000Z' });
+    const across = await request_({ dogId: id('d_001'), checkInDate: '2027-03-29', checkOutDate: '2027-04-02' });
+    expect(across.body.data).toMatchObject({ nights: 4, checkIn: '2027-03-29T04:30:00.000Z', checkOut: '2027-04-02T12:30:00.000Z' });
+    expect(across.body.data.totalAmount).toBe(4 * across.body.data.pricePerNight);
+  });
+
   it('refuses past dates, reversed dates, a dog that is not theirs and a clash', async () => {
     expectError(await request_({ checkInDate: '2026-11-01', checkOutDate: '2026-11-03' }), 422, 'VALIDATION_ERROR', 'Check-in cannot be in the past.');
     expectError(await request_({ checkInDate: '2027-03-04', checkOutDate: '2027-03-01' }), 422, 'VALIDATION_ERROR', 'Check-out must be after check-in.');
@@ -116,7 +124,7 @@ describe('/me/bookings (dog parent)', () => {
     expect(JSON.stringify(av.body.data)).not.toMatch(/Max|occupied/); // no names, no numbers
   });
 
-  it('cancels only while pending; another family cannot see it', async () => {
+  it('cancels a pending request any time; another family cannot see it', async () => {
     const res = await request_();
     const bid = res.body.data.id as string;
     const rohan = as(await tokenFor('rohan@example.com'));
@@ -126,6 +134,25 @@ describe('/me/bookings (dog parent)', () => {
     expect(cancelled.status).toBe(200);
     expect(cancelled.body.data.status).toBe('cancelled');
     expectError(await c.user.post(`/me/bookings/${bid}/cancel`), 422, 'INVALID_STATE');
+  });
+
+  it('cancels a confirmed stay until 24 hours before check-in, not after', async () => {
+    const far = await request_();
+    await c.admin.patch(`/bookings/${far.body.data.id}/status`, { status: 'confirmed' });
+    const ok = await c.user.post(`/me/bookings/${far.body.data.id}/cancel`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.status).toBe('cancelled');
+
+    // SEED_NOW is 23 Nov 19:30 IST: a stay checking in tomorrow at 10:00 IST is 14.5 hours away.
+    const soon = await request_({ checkInDate: '2026-11-24', checkOutDate: '2026-11-26' });
+    expect(soon.status).toBe(201);
+    await c.admin.patch(`/bookings/${soon.body.data.id}/status`, { status: 'confirmed' });
+    expectError(
+      await c.user.post(`/me/bookings/${soon.body.data.id}/cancel`),
+      422,
+      'CANCEL_WINDOW_PASSED',
+      "Stays can't be cancelled within 24 hours of check-in. Please call us if your plans have changed.",
+    );
   });
 
   it('admin confirms a request only when there is space', async () => {

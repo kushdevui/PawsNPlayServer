@@ -32,8 +32,8 @@ const listBookings: RequestHandler = async (req, res) =>
 const requestBooking: RequestHandler = async (req, res) =>
   created(res, await service.requestBooking(authUser(req), req.body as RequestBookingBody));
 const getBooking: RequestHandler<Id> = async (req, res) => ok(res, await service.getMyBooking(authUser(req), req.params.id));
-const cancelRequest: RequestHandler<Id> = async (req, res) =>
-  ok(res, await service.cancelMyRequest(authUser(req), req.params.id));
+const cancelBooking: RequestHandler<Id> = async (req, res) =>
+  ok(res, await service.cancelMyBooking(authUser(req), req.params.id));
 
 const availability: RequestHandler = async (req, res) =>
   ok(res, await service.getAvailability(req.query as AvailabilityQuery));
@@ -57,7 +57,7 @@ myBookingsRouter
   .post(validate({ body: requestBookingBody }), requestBooking)
   .all(methodNotAllowed);
 myBookingsRouter.route('/:id').get(validate({ params: idParams }), getBooking).all(methodNotAllowed);
-myBookingsRouter.route('/:id/cancel').post(validate({ params: idParams }), cancelRequest).all(methodNotAllowed);
+myBookingsRouter.route('/:id/cancel').post(validate({ params: idParams }), cancelBooking).all(methodNotAllowed);
 
 /** /availability - day-level availability for any signed-in role. */
 export const availabilityRouter = Router();

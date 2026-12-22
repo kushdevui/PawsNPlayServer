@@ -100,7 +100,7 @@ Full rules: `docs/BACKEND_API_SPEC.md` §7.14.
 | GET | /me/bookings | user | `scope` = upcoming / past / all; own stays with payments (view only) |
 | POST | /me/bookings | user | `{dogId, checkInDate, checkOutDate, notes?}` (YYYY-MM-DD) -> `201 Booking` status `pending`, source `app`; 422 DOG_ALREADY_BOOKED / CAPACITY_FULL / messages |
 | GET | /me/bookings/:id | user | one own stay |
-| POST | /me/bookings/:id/cancel | user | only while pending (422 INVALID_STATE) |
+| POST | /me/bookings/:id/cancel | user | pending request any time; confirmed stay until 24 h before check-in (422 CANCEL_WINDOW_PASSED); else 422 INVALID_STATE |
 | GET | /availability | any signed-in | `from`, `to` (max 92 days) -> `{days[{date, status: available\|few\|full\|closed\|past}], checkInTime, checkOutTime, pricePerNight, currency, maxNights}` |
 | GET | /calendar-rules | admin, staff | closed dates / special capacity not ended yet: `{id, from, to, kind: closed\|capacity, capacity, note}` |
 | POST | /calendar-rules | admin | `{from, to, kind, capacity?, note?}` -> `201`; used by availability, requests (422 DATE_CLOSED / CAPACITY_FULL) and confirming |

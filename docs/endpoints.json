@@ -727,7 +727,7 @@
       "roles": [
         "user"
       ],
-      "notes": "only while pending, else 422 INVALID_STATE",
+      "notes": "pending: any time; confirmed: until 24 hours before check-in (422 CANCEL_WINDOW_PASSED); other statuses 422 INVALID_STATE",
       "response": "Booking"
     },
     {

@@ -201,14 +201,27 @@ export async function requestBooking(caller: AuthUser, body: RequestBookingBody)
   return withDog(booking);
 }
 
-/** POST /me/bookings/:id/cancel: only a request that is still pending; confirmed stays need a call. */
-export async function cancelMyRequest(caller: AuthUser, id: string): Promise<PublicBooking> {
+/** A confirmed stay can be cancelled by the dog parent until this many hours before check-in. */
+export const CANCEL_NOTICE_HOURS = 24;
+
+/**
+ * POST /me/bookings/:id/cancel. A request that is still pending can be withdrawn any time. A confirmed stay can
+ * be cancelled until 24 hours before check-in; after that (and once checked in) only the team can change it.
+ * Money already paid stays recorded; the team settles any refund.
+ */
+export async function cancelMyBooking(caller: AuthUser, id: string): Promise<PublicBooking> {
   const booking = await findMyBooking(caller, id);
-  if (booking.status !== 'pending') {
-    throw AppError.rule('INVALID_STATE', 'Only a pending request can be cancelled here. Please contact us to change this stay.');
+  if (booking.status !== 'pending' && booking.status !== 'confirmed') {
+    throw AppError.rule('INVALID_STATE', 'This stay can no longer be cancelled here. Please contact us.');
+  }
+  if (booking.status === 'confirmed' && booking.checkIn.getTime() - now().getTime() < CANCEL_NOTICE_HOURS * 3_600_000) {
+    throw AppError.rule(
+      'CANCEL_WINDOW_PASSED',
+      `Stays can't be cancelled within ${CANCEL_NOTICE_HOURS} hours of check-in. Please call us if your plans have changed.`,
+    );
   }
   const saved = await BookingModel.findOneAndUpdate(
-    { _id: booking._id, status: 'pending' },
+    { _id: booking._id, status: booking.status },
     { $set: { status: 'cancelled' }, $push: { statusHistory: { status: 'cancelled', at: now(), by: new Types.ObjectId(caller.id) } } },
     { new: true },
   );

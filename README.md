@@ -111,7 +111,7 @@ curl -s "$API/questionnaires?status=new" -H "$(H $ADMIN)" | jq '.data[] | {dogNa
 Dog parents sign up in the app and get their own screens. The phone number links dogs the team already created
 (last 10 digits, dogs with no owner yet) at sign-up, on a phone change and whenever they open their dogs.
 - `/me/dogs` (list, add, view, edit their own dogs; the team's `notes` are never returned).
-- `/me/bookings` (their stays with payments, view only; `POST` sends a request as `pending`; `POST /:id/cancel` while pending).
+- `/me/bookings` (their stays with payments, view only; `POST` sends a request as `pending`; `POST /:id/cancel`: a request any time, a confirmed stay until 24 hours before check-in).
 - `/availability?from&to` (each day `available` / `few` / `full` / `past`, no numbers).
 - Pending requests don't hold a spot; confirming one (`PATCH /bookings/:id/status`) checks capacity. Spec §7.15.
 - `/calendar-rules` (admin): closed dates and special capacity per date range, used by availability, requests and confirming.

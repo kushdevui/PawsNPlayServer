@@ -821,7 +821,7 @@ to the user at sign-up, when they change their phone (`PATCH /me`), and every ti
 | GET | /me/bookings | user | `scope` = upcoming (pending, confirmed, checked in; soonest first) / past (checked out, cancelled; newest first) / all; `Booking` items incl. payments |
 | POST | /me/bookings | user | `{ dogId, checkInDate, checkOutDate, notes? }` (local `YYYY-MM-DD`); check-in/out at the facility's default times, price = settings price per night -> `201 Booking` with `status: pending`, `source: app` |
 | GET | /me/bookings/:id | user | one stay with payments and balance (view only) |
-| POST | /me/bookings/:id/cancel | user | only while `pending` (422 INVALID_STATE otherwise) -> `Booking` |
+| POST | /me/bookings/:id/cancel | user | a `pending` request any time; a `confirmed` stay until 24 hours before check-in (422 `CANCEL_WINDOW_PASSED` "Stays can't be cancelled within 24 hours of check-in. Please call us if your plans have changed."); other statuses 422 INVALID_STATE -> `Booking` (cancelled; payments stay recorded, the team settles refunds) |
 | GET | /availability | any signed-in | `from`, `to` (`YYYY-MM-DD`, `to` exclusive, max 92 days) -> `{ days[{ date, status: available\|few\|full\|closed\|past }], checkInTime, checkOutTime, pricePerNight, currency, maxNights }` |
 
 **Request rules** (422 messages): "Choose a dog." (not theirs), "Check-out must be after check-in.", "Check-in cannot

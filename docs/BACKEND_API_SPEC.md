@@ -803,6 +803,96 @@ reviewedBy, reviewedByName, reviewedAt, createdAt, updatedAt }`. 404 "Checklist 
 **PATCH /checklists/:id** (admin): `{ status: 'new' | 'reviewed' }`. `reviewed` sets reviewedBy/At; back to
 `new` clears them. Returns the same shape as GET /:id.
 
+### 7.15 Dog parent app (role `user`)
+
+Dog parents sign up (`POST /auth/register`, phone asked by the app), add and edit their dogs, see which days have
+space, request stays and see their stays and payments. Everything is scoped to dogs whose `ownerId` is the caller;
+other families' dogs and stays answer 404.
+
+**Linking by phone.** Dogs the team created with the same phone number (last 10 digits) and no owner yet are given
+to the user at sign-up, when they change their phone (`PATCH /me`), and every time they open `GET /me/dogs`.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /me/dogs | user | their active dogs by name, `Dog` without `notes` (the team's internal notes) |
+| POST | /me/dogs | user | same fields as `POST /dogs` except `ownerId`, `ownerName`, `ownerPhone`, `status`, `notes` (owner comes from the profile; 422 "Please add your phone number in your profile first." without one) -> `201 Dog` |
+| GET | /me/dogs/:id | user | own dog only (404 otherwise) |
+| PATCH | /me/dogs/:id | user | partial update, same fields as POST; `documents` replaces the list |
+| GET | /me/bookings | user | `scope` = upcoming (pending, confirmed, checked in; soonest first) / past (checked out, cancelled; newest first) / all; `Booking` items incl. payments |
+| POST | /me/bookings | user | `{ dogId, checkInDate, checkOutDate, notes? }` (local `YYYY-MM-DD`); check-in/out at the facility's default times, price = settings price per night -> `201 Booking` with `status: pending`, `source: app` |
+| GET | /me/bookings/:id | user | one stay with payments and balance (view only) |
+| POST | /me/bookings/:id/cancel | user | a `pending` request any time; a `confirmed` stay until 24 hours before check-in (422 `CANCEL_WINDOW_PASSED` "Stays can't be cancelled within 24 hours of check-in. Please call us if your plans have changed."); other statuses 422 INVALID_STATE -> `Booking` (cancelled; payments stay recorded, the team settles refunds) |
+| GET | /availability | any signed-in | `from`, `to` (`YYYY-MM-DD`, `to` exclusive, max 92 days) -> `{ days[{ date, status: available\|few\|full\|closed\|past }], checkInTime, checkOutTime, pricePerNight, currency, maxNights }` |
+
+**Request rules** (422 messages): "Choose a dog." (not theirs), "Check-out must be after check-in.", "Check-in cannot
+be in the past.", "For stays longer than 60 nights, please contact us.", `DOG_ALREADY_BOOKED` "{dog} already has a
+booking or request in these dates.", `CAPACITY_FULL` "Sorry, we are full for part of these dates. Please choose other
+dates." (any night already at capacity with confirmed / checked-in stays).
+
+**Pending requests don't hold a spot.** The team confirms (`PATCH /bookings/:id/status { status: 'confirmed' }`,
+which now checks capacity for every night: 422 `CAPACITY_FULL`) or declines (`cancelled`).
+
+**Availability** per local day = peak confirmed + checked-in dogs that day: `full` at capacity, `few` when 20% of
+capacity or fewer spots are left (at least 1), else `available`; days before today are `past`. No counts or names.
+
+`POST /uploads` is open to role `user` too (vaccination records for their dogs).
+
+### 7.16 Closed dates, special capacity and the notice board
+
+**Calendar rules** (`date_rules`): a range of local dates (`from`..`to`, both included) that is either `closed`
+(no stays those nights) or has a special `capacity` (e.g. fewer staff on a holiday). A day's capacity is 0 when a
+closed rule covers it, else the smallest special capacity covering it, else the settings capacity.
+They are used by `GET /availability` (day status `closed`; special capacity decides `few` / `full`), by dog
+parents' requests (`POST /me/bookings`: 422 `DATE_CLOSED` "Sorry, we are closed on {date}. Please choose other
+dates.", or `CAPACITY_FULL`) and by confirming a request (`PATCH /bookings/:id/status {confirmed}`: 422
+`DATE_CLOSED` / `CAPACITY_FULL`, checked night by night). The check-out day is not a night, so it may be closed.
+Admin bookings (`POST /bookings`) are not blocked by rules.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /calendar-rules | admin, staff | rules not ended yet (or overlapping `from`/`to`), by start date: `{ id, from, to, kind, capacity, note, createdAt }` |
+| POST | /calendar-rules | admin | `{ from, to, kind: closed\|capacity, capacity? (0-500, needed for capacity), note? }`; 422 "End date must be on or after the start date.", "Enter how many dogs you can take on these dates." -> `201 DateRule` |
+| DELETE | /calendar-rules/:id | admin | `{ id }`; 404 "Date rule not found" |
+
+**Notice board** (`notices`): the team posts notices that dog parents see on their Home.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /notices | any signed-in | pinned first, newest first. Role user: only notices still shown (`showUntil` null or today or later). Admin/staff: also recent expired ones. `{ id, title, message, pinned, showUntil, active, createdAt, updatedAt }` |
+| POST | /notices | admin | `{ title (1-100), message (1-1000), pinned?, showUntil? ('YYYY-MM-DD' or null) }` -> `201 Notice` |
+| PATCH | /notices/:id | admin | any of the fields -> `Notice` |
+| DELETE | /notices/:id | admin | `{ id }` |
+
+### 7.17 Phone + OTP login (all roles)
+
+Everyone (admin, staff, dog parents) can log in with their mobile number and a 6-digit code. **Email + password
+login (`POST /auth/login`) keeps working** and nothing is removed: existing users, dogs, bookings and payments are
+unchanged.
+
+**Providers** (`OTP_PROVIDER`, API env): `firebase` - the app does Firebase phone sign-in (Firebase sends the SMS)
+and sends the Firebase **ID token**; the API checks it against Google's public keys (RS256, `aud` = project id,
+`iss` = `https://securetoken.google.com/<project id>`, `sign_in_provider` = `phone`, signed in within 10 minutes).
+Needs only `FIREBASE_PROJECT_ID` (not a secret). `dev` - the API makes the code and writes it to its log (local
+testing; refused in production; `OTP_DEV_FIXED_CODE` pins it). `off` - email + password only. Default: `firebase`
+when `FIREBASE_PROJECT_ID` is set, else `dev`, or `off` in production.
+
+**Finding the account.** Users get `phoneKey` (last 10 digits of `phone`; filled for existing users at start-up)
+and `phoneVerifiedAt` (set the first time an OTP proves the number; cleared when the number changes). An account
+that already proved the number wins; otherwise the only account with it. Several unproven accounts with one number
+-> 409 `PHONE_AMBIGUOUS` (use email + password). `PATCH /me` refuses a number another account has proven (422
+`PHONE_TAKEN`); the same number written differently stays proven. Dogs are linked by phone (§7.15) only to a proven
+number. `passwordHash` may be null (accounts made by OTP sign-up); they can't use email + password.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /auth/otp/config | public | `{ provider: firebase\|dev\|off }` |
+| POST | /auth/otp/request | public | dev only: `{ phone }` -> `{ sent, resendAfterSeconds: 30 }`; 429 `OTP_TOO_SOON` within 30 s; 422 `OTP_WRONG_PROVIDER` when firebase; 503 `OTP_UNAVAILABLE` when off |
+| POST | /auth/otp/verify | public | firebase `{ firebaseIdToken }` / dev `{ phone, code }` -> `{ status: 'signed_in', accessToken, refreshToken, user }` (same as login) or `{ status: 'needs_signup', signupToken (15 min), phone }`. 401 `OTP_INVALID` / `OTP_EXPIRED`, 429 `OTP_TOO_MANY_ATTEMPTS` (5 wrong codes), 409 `PHONE_AMBIGUOUS`, 403 `ACCOUNT_INACTIVE` |
+| POST | /auth/otp/signup | public | `{ signupToken, name, email }` -> `201 AuthResponse`, new role `user` with the proven phone, no password; links their dogs. 422 `EMAIL_TAKEN`, 409 `PHONE_TAKEN`, 401 `OTP_EXPIRED` |
+
+Rate limit: `OTP_RATE_PER_15_MIN` (default 10) per IP on request / verify / signup. Codes (dev) are hashed,
+expire after 5 minutes (`otp_codes`, TTL index).
+
 ## 8. Business rules (exact algorithms)
 
 Let `OCCUPYING = {confirmed, checked_in}` and `OPEN = {pending, confirmed, checked_in}`.
@@ -1010,6 +1100,26 @@ The app's axios client sends `Authorization: Bearer <accessToken>`, expects the 
 | 39 | GET | /checklists | admin, staff | 200 List<ChecklistListItem> |
 | 40 | GET | /checklists/:id | admin, staff | 200 Checklist |
 | 41 | PATCH | /checklists/:id | admin | 200 Checklist |
+| 42 | GET | /me/dogs | user | 200 List<Dog> (no notes) |
+| 43 | POST | /me/dogs | user | 201 Dog |
+| 44 | GET | /me/dogs/:id | user | 200 Dog |
+| 45 | PATCH | /me/dogs/:id | user | 200 Dog |
+| 46 | GET | /me/bookings | user | 200 List<Booking> |
+| 47 | POST | /me/bookings | user | 201 Booking (pending) |
+| 48 | GET | /me/bookings/:id | user | 200 Booking |
+| 49 | POST | /me/bookings/:id/cancel | user | 200 Booking |
+| 50 | GET | /availability | any signed-in | 200 Availability |
+| 51 | GET | /calendar-rules | admin, staff | 200 List<DateRule> |
+| 52 | POST | /calendar-rules | admin | 201 DateRule |
+| 53 | DELETE | /calendar-rules/:id | admin | 200 { id } |
+| 54 | GET | /notices | any signed-in | 200 List<Notice> |
+| 55 | POST | /notices | admin | 201 Notice |
+| 56 | PATCH | /notices/:id | admin | 200 Notice |
+| 57 | DELETE | /notices/:id | admin | 200 { id } |
+| 58 | GET | /auth/otp/config | public | 200 { provider } |
+| 59 | POST | /auth/otp/request | public | 200 { sent, resendAfterSeconds } |
+| 60 | POST | /auth/otp/verify | public | 200 signed_in AuthResponse \| needs_signup |
+| 61 | POST | /auth/otp/signup | public | 201 AuthResponse |
 
 **Prompt to give the backend agent:**
 > Build the Node.js + TypeScript + Express + MongoDB (Mongoose) REST API described in `BACKEND_API_SPEC.md`

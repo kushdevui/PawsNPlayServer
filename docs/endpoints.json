@@ -643,6 +643,341 @@
           "updatedAt": "ISO"
         }
       }
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/dogs",
+      "roles": [
+        "user"
+      ],
+      "notes": "Own active dogs; team-created dogs with the same phone (last 10 digits, no owner yet) are linked first. `notes` is never returned.",
+      "response": "List<Dog without notes>"
+    },
+    {
+      "group": "customer",
+      "method": "POST",
+      "path": "/me/dogs",
+      "roles": [
+        "user"
+      ],
+      "body": "Dog fields except ownerId, ownerName, ownerPhone, status, notes",
+      "response": "201 Dog"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/dogs/:id",
+      "roles": [
+        "user"
+      ],
+      "response": "Dog without notes"
+    },
+    {
+      "group": "customer",
+      "method": "PATCH",
+      "path": "/me/dogs/:id",
+      "roles": [
+        "user"
+      ],
+      "body": "partial, same fields as POST",
+      "response": "Dog without notes"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/bookings",
+      "roles": [
+        "user"
+      ],
+      "query": {
+        "scope": "upcoming|past|all (default all)"
+      },
+      "response": "List<Booking>"
+    },
+    {
+      "group": "customer",
+      "method": "POST",
+      "path": "/me/bookings",
+      "roles": [
+        "user"
+      ],
+      "body": {
+        "dogId": "own dog id",
+        "checkInDate": "YYYY-MM-DD",
+        "checkOutDate": "YYYY-MM-DD",
+        "notes": "string <= 1000, optional"
+      },
+      "notes": "status pending, source app, facility default times, settings price; 422 DOG_ALREADY_BOOKED / CAPACITY_FULL",
+      "response": "201 Booking"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/me/bookings/:id",
+      "roles": [
+        "user"
+      ],
+      "response": "Booking"
+    },
+    {
+      "group": "customer",
+      "method": "POST",
+      "path": "/me/bookings/:id/cancel",
+      "roles": [
+        "user"
+      ],
+      "notes": "pending: any time; confirmed: until 24 hours before check-in (422 CANCEL_WINDOW_PASSED); other statuses 422 INVALID_STATE",
+      "response": "Booking"
+    },
+    {
+      "group": "customer",
+      "method": "GET",
+      "path": "/availability",
+      "roles": [
+        "admin",
+        "staff",
+        "user"
+      ],
+      "query": {
+        "from": "YYYY-MM-DD",
+        "to": "YYYY-MM-DD (exclusive, max 92 days)"
+      },
+      "response": {
+        "data": {
+          "days": [
+            {
+              "date": "YYYY-MM-DD",
+              "status": "available|few|full|closed|past"
+            }
+          ],
+          "checkInTime": "HH:mm",
+          "checkOutTime": "HH:mm",
+          "pricePerNight": "number",
+          "currency": "string",
+          "maxNights": 60
+        }
+      }
+    },
+    {
+      "group": "calendar",
+      "method": "GET",
+      "path": "/calendar-rules",
+      "roles": [
+        "admin",
+        "staff"
+      ],
+      "query": {
+        "from": "YYYY-MM-DD (optional)",
+        "to": "YYYY-MM-DD (optional)"
+      },
+      "response": {
+        "data": [
+          {
+            "id": "string",
+            "from": "YYYY-MM-DD",
+            "to": "YYYY-MM-DD",
+            "kind": "closed|capacity",
+            "capacity": "number|null",
+            "note": "string",
+            "createdAt": "ISO"
+          }
+        ]
+      }
+    },
+    {
+      "group": "calendar",
+      "method": "POST",
+      "path": "/calendar-rules",
+      "roles": [
+        "admin"
+      ],
+      "body": {
+        "from": "YYYY-MM-DD",
+        "to": "YYYY-MM-DD (>= from)",
+        "kind": "closed|capacity",
+        "capacity": "0-500, required for capacity",
+        "note": "string <= 200"
+      },
+      "response": {
+        "data": {
+          "id": "string",
+          "from": "YYYY-MM-DD",
+          "to": "YYYY-MM-DD",
+          "kind": "closed|capacity",
+          "capacity": "number|null",
+          "note": "string",
+          "createdAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "calendar",
+      "method": "DELETE",
+      "path": "/calendar-rules/:id",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "data": {
+          "id": "string"
+        }
+      }
+    },
+    {
+      "group": "notices",
+      "method": "GET",
+      "path": "/notices",
+      "roles": [
+        "admin",
+        "staff",
+        "user"
+      ],
+      "notes": "role user: only notices still shown",
+      "response": {
+        "data": [
+          {
+            "id": "string",
+            "title": "string",
+            "message": "string",
+            "pinned": "boolean",
+            "showUntil": "YYYY-MM-DD|null",
+            "active": "boolean",
+            "createdAt": "ISO",
+            "updatedAt": "ISO"
+          }
+        ]
+      }
+    },
+    {
+      "group": "notices",
+      "method": "POST",
+      "path": "/notices",
+      "roles": [
+        "admin"
+      ],
+      "body": {
+        "title": "1-100",
+        "message": "1-1000",
+        "pinned": "boolean (default false)",
+        "showUntil": "YYYY-MM-DD|null"
+      },
+      "response": {
+        "data": {
+          "id": "string",
+          "title": "string",
+          "message": "string",
+          "pinned": "boolean",
+          "showUntil": "YYYY-MM-DD|null",
+          "active": "boolean",
+          "createdAt": "ISO",
+          "updatedAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "notices",
+      "method": "PATCH",
+      "path": "/notices/:id",
+      "roles": [
+        "admin"
+      ],
+      "body": "any of title, message, pinned, showUntil",
+      "response": {
+        "data": {
+          "id": "string",
+          "title": "string",
+          "message": "string",
+          "pinned": "boolean",
+          "showUntil": "YYYY-MM-DD|null",
+          "active": "boolean",
+          "createdAt": "ISO",
+          "updatedAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "notices",
+      "method": "DELETE",
+      "path": "/notices/:id",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "data": {
+          "id": "string"
+        }
+      }
+    },
+    {
+      "group": "otp",
+      "method": "GET",
+      "path": "/auth/otp/config",
+      "roles": [
+        "public"
+      ],
+      "response": {
+        "data": {
+          "provider": "firebase|dev|off"
+        }
+      }
+    },
+    {
+      "group": "otp",
+      "method": "POST",
+      "path": "/auth/otp/request",
+      "roles": [
+        "public"
+      ],
+      "notes": "dev provider only; 30 s between codes",
+      "body": {
+        "phone": "mobile number"
+      },
+      "response": {
+        "data": {
+          "sent": true,
+          "resendAfterSeconds": 30
+        }
+      }
+    },
+    {
+      "group": "otp",
+      "method": "POST",
+      "path": "/auth/otp/verify",
+      "roles": [
+        "public"
+      ],
+      "body": {
+        "firebaseIdToken": "firebase provider",
+        "phone": "dev provider",
+        "code": "6 digits, dev provider"
+      },
+      "response": {
+        "data": {
+          "status": "signed_in|needs_signup",
+          "...": "AuthResponse when signed_in; signupToken + phone when needs_signup"
+        }
+      }
+    },
+    {
+      "group": "otp",
+      "method": "POST",
+      "path": "/auth/otp/signup",
+      "roles": [
+        "public"
+      ],
+      "body": {
+        "signupToken": "from verify",
+        "name": "1-100",
+        "email": "email"
+      },
+      "response": {
+        "data": {
+          "accessToken": "string",
+          "refreshToken": "string",
+          "user": "User"
+        }
+      }
     }
   ]
 }

@@ -6,6 +6,7 @@ import { RefreshTokenModel } from '../modules/auth/refreshToken.model.js';
 import { BookingModel } from '../modules/bookings/bookings.model.js';
 import { DogModel } from '../modules/dogs/dogs.model.js';
 import { DEFAULT_SETTINGS, SETTINGS_ID, SettingsModel } from '../modules/settings/settings.model.js';
+import { phoneKey } from '../modules/users/phone.js';
 import { UserModel } from '../modules/users/users.model.js';
 import { addLocalDays, localDaysBetween, parseDateKey } from '../utils/time.js';
 
@@ -116,6 +117,9 @@ export async function seedDatabase({ shiftDays = 0 }: SeedOptions = {}): Promise
       ...user,
       _id: idFor(id),
       passwordHash: await hashSeedPassword(password),
+      // Demo accounts: their numbers count as proven, so OTP login and dog linking work straight away.
+      phoneKey: phoneKey(user.phone as string | null),
+      phoneVerifiedAt: user.phone ? new Date(String(createdAt)) : null,
       tokenVersion: 0,
       createdAt: new Date(String(createdAt)),
       updatedAt: new Date(String(updatedAt ?? createdAt)),

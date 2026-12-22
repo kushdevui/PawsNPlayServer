@@ -107,6 +107,31 @@ Owners use it to send their dog's details before a stay; this server only stores
 curl -s "$API/questionnaires?status=new" -H "$(H $ADMIN)" | jq '.data[] | {dogName, ownerName, ownerPhone}'
 ```
 
+### Phone + OTP login
+Everyone can log in with their mobile number and a 6-digit code; email + password keeps working. Set
+`FIREBASE_PROJECT_ID` (and the app's `EXPO_PUBLIC_FIREBASE_*`) to use Firebase phone auth; without it the API uses
+the `dev` provider locally (the code is written to this log: look for `[dev OTP]`) and `off` in production.
+Existing users get `phoneKey` filled at start-up; nothing else in the data changes. Spec §7.17.
+```sh
+curl -s -X POST $API/auth/otp/request -H 'Content-Type: application/json' -d '{"phone":"9810000002"}'
+# read the code from the server log, then:
+curl -s -X POST $API/auth/otp/verify -H 'Content-Type: application/json' -d '{"phone":"9810000002","code":"123456"}' | jq .data.status
+```
+
+### Dog parent app (role `user`)
+Dog parents sign up in the app and get their own screens. The phone number links dogs the team already created
+(last 10 digits, dogs with no owner yet) at sign-up, on a phone change and whenever they open their dogs.
+- `/me/dogs` (list, add, view, edit their own dogs; the team's `notes` are never returned).
+- `/me/bookings` (their stays with payments, view only; `POST` sends a request as `pending`; `POST /:id/cancel`: a request any time, a confirmed stay until 24 hours before check-in).
+- `/availability?from&to` (each day `available` / `few` / `full` / `past`, no numbers).
+- Pending requests don't hold a spot; confirming one (`PATCH /bookings/:id/status`) checks capacity. Spec §7.15.
+- `/calendar-rules` (admin): closed dates and special capacity per date range, used by availability, requests and confirming.
+- `/notices`: the notice board on dog parents' Home (admin posts; parents see current notices). Spec §7.16.
+```sh
+PARENT=$(login priya@example.com)
+curl -s "$API/availability?from=2026-12-01&to=2027-01-01" -H "$(H $PARENT)" | jq '.data.days[:5]'
+```
+
 ### Drop-off checklist
 Step 3 before a stay (app route `/checklist`). The dog parent enters their name, the dog's name and a phone number,
 ticks the list and sends it as JSON to the public `POST /api/v1/checklists` (same per-IP limits as the questionnaire).
@@ -215,6 +240,10 @@ src/
     questionnaires/              # public "Know Your Dog" submissions + admin/staff review
     waivers/                     # versioned waiver text (content/), online signing, printable record
     checklists/                  # public drop-off checklist submissions + admin/staff review
+    customer/                    # dog parent routes: /me/dogs, /me/bookings, /availability
+    auth/otp/                    # phone + OTP login: Firebase ID token check, dev codes, sign-up
+    calendar/                    # closed dates and special capacity (/calendar-rules) + per-night space check
+    notices/                     # notice board (/notices)
 scripts/seed.ts                  # npm run seed
 seed/                            # copy of PawsNPlayRender/mock/data/{users,dogs,bookings,settings}.json
 tests/                           # Vitest + Supertest

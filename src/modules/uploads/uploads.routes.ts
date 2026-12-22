@@ -66,4 +66,4 @@ const handleUpload: RequestHandler = async (req, res) => {
 export const uploadsRouter = Router();
 
 // roles: admin (spec §4)
-uploadsRouter.route('/').post(requireAuth, requireRole('admin'), receiveFile, handleUpload).all(methodNotAllowed);
+uploadsRouter.route('/').post(requireAuth, requireRole('admin', 'user'), receiveFile, handleUpload).all(methodNotAllowed);

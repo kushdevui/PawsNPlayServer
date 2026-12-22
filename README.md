@@ -114,6 +114,8 @@ Dog parents sign up in the app and get their own screens. The phone number links
 - `/me/bookings` (their stays with payments, view only; `POST` sends a request as `pending`; `POST /:id/cancel` while pending).
 - `/availability?from&to` (each day `available` / `few` / `full` / `past`, no numbers).
 - Pending requests don't hold a spot; confirming one (`PATCH /bookings/:id/status`) checks capacity. Spec §7.15.
+- `/calendar-rules` (admin): closed dates and special capacity per date range, used by availability, requests and confirming.
+- `/notices`: the notice board on dog parents' Home (admin posts; parents see current notices). Spec §7.16.
 ```sh
 PARENT=$(login priya@example.com)
 curl -s "$API/availability?from=2026-12-01&to=2027-01-01" -H "$(H $PARENT)" | jq '.data.days[:5]'
@@ -228,6 +230,8 @@ src/
     waivers/                     # versioned waiver text (content/), online signing, printable record
     checklists/                  # public drop-off checklist submissions + admin/staff review
     customer/                    # dog parent routes: /me/dogs, /me/bookings, /availability
+    calendar/                    # closed dates and special capacity (/calendar-rules) + per-night space check
+    notices/                     # notice board (/notices)
 scripts/seed.ts                  # npm run seed
 seed/                            # copy of PawsNPlayRender/mock/data/{users,dogs,bookings,settings}.json
 tests/                           # Vitest + Supertest

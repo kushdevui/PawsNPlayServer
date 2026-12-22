@@ -101,9 +101,16 @@ Full rules: `docs/BACKEND_API_SPEC.md` §7.14.
 | POST | /me/bookings | user | `{dogId, checkInDate, checkOutDate, notes?}` (YYYY-MM-DD) -> `201 Booking` status `pending`, source `app`; 422 DOG_ALREADY_BOOKED / CAPACITY_FULL / messages |
 | GET | /me/bookings/:id | user | one own stay |
 | POST | /me/bookings/:id/cancel | user | only while pending (422 INVALID_STATE) |
-| GET | /availability | any signed-in | `from`, `to` (max 92 days) -> `{days[{date, status: available\|few\|full\|past}], checkInTime, checkOutTime, pricePerNight, currency, maxNights}` |
+| GET | /availability | any signed-in | `from`, `to` (max 92 days) -> `{days[{date, status: available\|few\|full\|closed\|past}], checkInTime, checkOutTime, pricePerNight, currency, maxNights}` |
+| GET | /calendar-rules | admin, staff | closed dates / special capacity not ended yet: `{id, from, to, kind: closed\|capacity, capacity, note}` |
+| POST | /calendar-rules | admin | `{from, to, kind, capacity?, note?}` -> `201`; used by availability, requests (422 DATE_CLOSED / CAPACITY_FULL) and confirming |
+| DELETE | /calendar-rules/:id | admin | remove a rule |
+| GET | /notices | any signed-in | notice board, pinned first; dog parents get current ones only: `{id, title, message, pinned, showUntil, active}` |
+| POST | /notices | admin | `{title, message, pinned?, showUntil?}` -> `201 Notice` |
+| PATCH | /notices/:id | admin | edit / pin |
+| DELETE | /notices/:id | admin | delete |
 
-Confirming a pending request (`PATCH /bookings/:id/status {status: confirmed}`) checks capacity. Full rules: `docs/BACKEND_API_SPEC.md` §7.15.
+Confirming a pending request (`PATCH /bookings/:id/status {status: confirmed}`) checks capacity. Full rules: `docs/BACKEND_API_SPEC.md` §7.15 and §7.16 (closed dates, special capacity, notice board).
 
 ## Booking money fields (derived by server)
 - `amountPaid` = Σ advances + payments − refunds

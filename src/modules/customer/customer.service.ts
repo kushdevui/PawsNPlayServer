@@ -10,7 +10,9 @@ import { isObjectId } from '../../utils/objectId.js';
 import { addLocalDays, localDateKey, localDateTime, nightsBetween, parseDateKey, startOfLocalDay } from '../../utils/time.js';
 import { BookingModel, OCCUPYING_STATUSES, OPEN_STATUSES, type BookingDoc, type BookingStatus } from '../bookings/bookings.model.js';
 import { money, peakOccupancy, type Stay } from '../bookings/bookings.rules.js';
+import { formatDateKey } from '../../utils/format.js';
 import { withDog, withDogs, type PublicBooking } from '../bookings/bookings.serializer.js';
+import { capacityByDay, firstNightWithoutSpace } from '../calendar/calendar.service.js';
 import { DogModel, type DogDoc, type DogDocumentDoc } from '../dogs/dogs.model.js';
 import { serializeDog, type PublicDog } from '../dogs/dogs.serializer.js';
 import { loadSettings, withFacilityLock } from '../settings/settings.service.js';
@@ -170,18 +172,12 @@ export async function requestBooking(caller: AuthUser, body: RequestBookingBody)
       throw AppError.rule('DOG_ALREADY_BOOKED', `${dog.name} already has a booking or request in these dates.`);
     }
 
-    const others = await BookingModel.find(
-      { status: { $in: OCCUPYING_STATUSES }, checkIn: { $lt: checkOut }, checkOut: { $gt: checkIn } },
-      { checkIn: 1, checkOut: 1, status: 1 },
-    ).lean();
-    const peak = peakOccupancy(
-      others.map((b) => ({ id: b._id.toHexString(), checkIn: b.checkIn, checkOut: b.checkOut, status: b.status })),
-      checkIn,
-      checkOut,
-      OCCUPYING_STATUSES,
-    );
-    if (peak >= settings.capacity) {
-      throw AppError.rule('CAPACITY_FULL', 'Sorry, we are full for part of these dates. Please choose other dates.');
+    const problem = await firstNightWithoutSpace(checkIn, checkOut);
+    if (problem?.reason === 'closed') {
+      throw AppError.rule('DATE_CLOSED', `Sorry, we are closed on ${formatDateKey(problem.date)}. Please choose other dates.`, { date: problem.date });
+    }
+    if (problem) {
+      throw AppError.rule('CAPACITY_FULL', 'Sorry, we are full for part of these dates. Please choose other dates.', { date: problem.date });
     }
 
     const by = new Types.ObjectId(caller.id);
@@ -222,13 +218,14 @@ export async function cancelMyRequest(caller: AuthUser, id: string): Promise<Pub
 
 // ---------- Availability ----------
 
-export type DayAvailability = 'available' | 'few' | 'full' | 'past';
+export type DayAvailability = 'available' | 'few' | 'full' | 'closed' | 'past';
 
 /** "Few left" when this many spots or fewer remain (20% of capacity, at least 1). */
 export const fewLeftThreshold = (capacity: number) => Math.max(1, Math.round(capacity * 0.2));
 
 /**
- * GET /availability (any signed-in role): each local day is available, few (spots running out), full or past.
+ * GET /availability (any signed-in role): each local day is available, few (spots running out), full, closed
+ * (a closed-dates rule) or past. Special-capacity rules change a day's capacity.
  * No numbers and no other customers' details. Also returns the times and price used for a request.
  */
 export async function getAvailability({ from, to }: AvailabilityQuery) {
@@ -251,15 +248,17 @@ export async function getAvailability({ from, to }: AvailabilityQuery) {
   ).lean();
   const stays: Stay[] = docs.map((b) => ({ id: b._id.toHexString(), checkIn: b.checkIn, checkOut: b.checkOut, status: b.status }));
   const todayStart = startOfLocalDay(now(), tz).getTime();
-  const few = fewLeftThreshold(settings.capacity);
+  const { capacityOf, closed } = await capacityByDay(localDateKey(start, tz), localDateKey(addLocalDays(rangeEnd, -1, tz), tz));
 
   const days = Array.from({ length: count }, (_, i) => {
     const dayStart = bounds[i] as Date;
     const dayEnd = bounds[i + 1] as Date;
     const date = localDateKey(dayStart, tz);
     if (dayStart.getTime() < todayStart) return { date, status: 'past' as DayAvailability };
-    const free = settings.capacity - peakOccupancy(stays, dayStart, dayEnd, OCCUPYING_STATUSES);
-    const status: DayAvailability = free <= 0 ? 'full' : free <= few ? 'few' : 'available';
+    if (closed(date)) return { date, status: 'closed' as DayAvailability };
+    const capacity = capacityOf(date);
+    const free = capacity - peakOccupancy(stays, dayStart, dayEnd, OCCUPYING_STATUSES);
+    const status: DayAvailability = free <= 0 ? 'full' : free <= fewLeftThreshold(capacity) ? 'few' : 'available';
     return { date, status };
   });
   return {

@@ -6,6 +6,8 @@ import { isObjectId } from '../../utils/objectId.js';
 import type { Pagination } from '../../utils/pagination.js';
 import { nightsBetween } from '../../utils/time.js';
 import { DogModel } from '../dogs/dogs.model.js';
+import { firstNightWithoutSpace } from '../calendar/calendar.service.js';
+import { formatDateKey } from '../../utils/format.js';
 import { loadSettings, withFacilityLock } from '../settings/settings.service.js';
 import { BookingModel, OCCUPYING_STATUSES, OPEN_STATUSES, type BookingDoc, type BookingStatus } from './bookings.model.js';
 import { ALLOWED_TRANSITIONS, humanStatus, money, peakOccupancy } from './bookings.rules.js';
@@ -200,12 +202,17 @@ export async function updateStatus(caller: AuthUser, id: string, status: unknown
     }
     if (target === 'confirmed') {
       // Approving a dog parent's request: it starts holding a spot, so every night must still have space.
-      const settings = await loadSettings();
-      const peak = await peakFor(booking.checkIn, booking.checkOut);
-      if (peak >= settings.capacity) {
-        throw AppError.rule('CAPACITY_FULL', `Boarding is full (${settings.capacity} dogs) for part of these dates.`, {
-          peak,
-          capacity: settings.capacity,
+      // Closed dates and special capacity count here too.
+      const problem = await firstNightWithoutSpace(booking.checkIn, booking.checkOut, booking._id.toHexString());
+      if (problem?.reason === 'closed') {
+        throw AppError.rule('DATE_CLOSED', `${formatDateKey(problem.date)} is marked closed. Remove the closed dates first to confirm.`, {
+          date: problem.date,
+        });
+      }
+      if (problem) {
+        throw AppError.rule('CAPACITY_FULL', `Boarding is full (${problem.capacity} dogs) on ${formatDateKey(problem.date)}.`, {
+          date: problem.date,
+          capacity: problem.capacity,
         });
       }
     }

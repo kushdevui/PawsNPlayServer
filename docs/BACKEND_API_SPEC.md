@@ -822,7 +822,7 @@ to the user at sign-up, when they change their phone (`PATCH /me`), and every ti
 | POST | /me/bookings | user | `{ dogId, checkInDate, checkOutDate, notes? }` (local `YYYY-MM-DD`); check-in/out at the facility's default times, price = settings price per night -> `201 Booking` with `status: pending`, `source: app` |
 | GET | /me/bookings/:id | user | one stay with payments and balance (view only) |
 | POST | /me/bookings/:id/cancel | user | only while `pending` (422 INVALID_STATE otherwise) -> `Booking` |
-| GET | /availability | any signed-in | `from`, `to` (`YYYY-MM-DD`, `to` exclusive, max 92 days) -> `{ days[{ date, status: available\|few\|full\|past }], checkInTime, checkOutTime, pricePerNight, currency, maxNights }` |
+| GET | /availability | any signed-in | `from`, `to` (`YYYY-MM-DD`, `to` exclusive, max 92 days) -> `{ days[{ date, status: available\|few\|full\|closed\|past }], checkInTime, checkOutTime, pricePerNight, currency, maxNights }` |
 
 **Request rules** (422 messages): "Choose a dog." (not theirs), "Check-out must be after check-in.", "Check-in cannot
 be in the past.", "For stays longer than 60 nights, please contact us.", `DOG_ALREADY_BOOKED` "{dog} already has a
@@ -836,6 +836,32 @@ which now checks capacity for every night: 422 `CAPACITY_FULL`) or declines (`ca
 capacity or fewer spots are left (at least 1), else `available`; days before today are `past`. No counts or names.
 
 `POST /uploads` is open to role `user` too (vaccination records for their dogs).
+
+### 7.16 Closed dates, special capacity and the notice board
+
+**Calendar rules** (`date_rules`): a range of local dates (`from`..`to`, both included) that is either `closed`
+(no stays those nights) or has a special `capacity` (e.g. fewer staff on a holiday). A day's capacity is 0 when a
+closed rule covers it, else the smallest special capacity covering it, else the settings capacity.
+They are used by `GET /availability` (day status `closed`; special capacity decides `few` / `full`), by dog
+parents' requests (`POST /me/bookings`: 422 `DATE_CLOSED` "Sorry, we are closed on {date}. Please choose other
+dates.", or `CAPACITY_FULL`) and by confirming a request (`PATCH /bookings/:id/status {confirmed}`: 422
+`DATE_CLOSED` / `CAPACITY_FULL`, checked night by night). The check-out day is not a night, so it may be closed.
+Admin bookings (`POST /bookings`) are not blocked by rules.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /calendar-rules | admin, staff | rules not ended yet (or overlapping `from`/`to`), by start date: `{ id, from, to, kind, capacity, note, createdAt }` |
+| POST | /calendar-rules | admin | `{ from, to, kind: closed\|capacity, capacity? (0-500, needed for capacity), note? }`; 422 "End date must be on or after the start date.", "Enter how many dogs you can take on these dates." -> `201 DateRule` |
+| DELETE | /calendar-rules/:id | admin | `{ id }`; 404 "Date rule not found" |
+
+**Notice board** (`notices`): the team posts notices that dog parents see on their Home.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | /notices | any signed-in | pinned first, newest first. Role user: only notices still shown (`showUntil` null or today or later). Admin/staff: also recent expired ones. `{ id, title, message, pinned, showUntil, active, createdAt, updatedAt }` |
+| POST | /notices | admin | `{ title (1-100), message (1-1000), pinned?, showUntil? ('YYYY-MM-DD' or null) }` -> `201 Notice` |
+| PATCH | /notices/:id | admin | any of the fields -> `Notice` |
+| DELETE | /notices/:id | admin | `{ id }` |
 
 ## 8. Business rules (exact algorithms)
 
@@ -1053,6 +1079,13 @@ The app's axios client sends `Authorization: Bearer <accessToken>`, expects the 
 | 48 | GET | /me/bookings/:id | user | 200 Booking |
 | 49 | POST | /me/bookings/:id/cancel | user | 200 Booking |
 | 50 | GET | /availability | any signed-in | 200 Availability |
+| 51 | GET | /calendar-rules | admin, staff | 200 List<DateRule> |
+| 52 | POST | /calendar-rules | admin | 201 DateRule |
+| 53 | DELETE | /calendar-rules/:id | admin | 200 { id } |
+| 54 | GET | /notices | any signed-in | 200 List<Notice> |
+| 55 | POST | /notices | admin | 201 Notice |
+| 56 | PATCH | /notices/:id | admin | 200 Notice |
+| 57 | DELETE | /notices/:id | admin | 200 { id } |
 
 **Prompt to give the backend agent:**
 > Build the Node.js + TypeScript + Express + MongoDB (Mongoose) REST API described in `BACKEND_API_SPEC.md`

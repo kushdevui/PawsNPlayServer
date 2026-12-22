@@ -748,7 +748,7 @@
           "days": [
             {
               "date": "YYYY-MM-DD",
-              "status": "available|few|full|past"
+              "status": "available|few|full|closed|past"
             }
           ],
           "checkInTime": "HH:mm",
@@ -756,6 +756,156 @@
           "pricePerNight": "number",
           "currency": "string",
           "maxNights": 60
+        }
+      }
+    },
+    {
+      "group": "calendar",
+      "method": "GET",
+      "path": "/calendar-rules",
+      "roles": [
+        "admin",
+        "staff"
+      ],
+      "query": {
+        "from": "YYYY-MM-DD (optional)",
+        "to": "YYYY-MM-DD (optional)"
+      },
+      "response": {
+        "data": [
+          {
+            "id": "string",
+            "from": "YYYY-MM-DD",
+            "to": "YYYY-MM-DD",
+            "kind": "closed|capacity",
+            "capacity": "number|null",
+            "note": "string",
+            "createdAt": "ISO"
+          }
+        ]
+      }
+    },
+    {
+      "group": "calendar",
+      "method": "POST",
+      "path": "/calendar-rules",
+      "roles": [
+        "admin"
+      ],
+      "body": {
+        "from": "YYYY-MM-DD",
+        "to": "YYYY-MM-DD (>= from)",
+        "kind": "closed|capacity",
+        "capacity": "0-500, required for capacity",
+        "note": "string <= 200"
+      },
+      "response": {
+        "data": {
+          "id": "string",
+          "from": "YYYY-MM-DD",
+          "to": "YYYY-MM-DD",
+          "kind": "closed|capacity",
+          "capacity": "number|null",
+          "note": "string",
+          "createdAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "calendar",
+      "method": "DELETE",
+      "path": "/calendar-rules/:id",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "data": {
+          "id": "string"
+        }
+      }
+    },
+    {
+      "group": "notices",
+      "method": "GET",
+      "path": "/notices",
+      "roles": [
+        "admin",
+        "staff",
+        "user"
+      ],
+      "notes": "role user: only notices still shown",
+      "response": {
+        "data": [
+          {
+            "id": "string",
+            "title": "string",
+            "message": "string",
+            "pinned": "boolean",
+            "showUntil": "YYYY-MM-DD|null",
+            "active": "boolean",
+            "createdAt": "ISO",
+            "updatedAt": "ISO"
+          }
+        ]
+      }
+    },
+    {
+      "group": "notices",
+      "method": "POST",
+      "path": "/notices",
+      "roles": [
+        "admin"
+      ],
+      "body": {
+        "title": "1-100",
+        "message": "1-1000",
+        "pinned": "boolean (default false)",
+        "showUntil": "YYYY-MM-DD|null"
+      },
+      "response": {
+        "data": {
+          "id": "string",
+          "title": "string",
+          "message": "string",
+          "pinned": "boolean",
+          "showUntil": "YYYY-MM-DD|null",
+          "active": "boolean",
+          "createdAt": "ISO",
+          "updatedAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "notices",
+      "method": "PATCH",
+      "path": "/notices/:id",
+      "roles": [
+        "admin"
+      ],
+      "body": "any of title, message, pinned, showUntil",
+      "response": {
+        "data": {
+          "id": "string",
+          "title": "string",
+          "message": "string",
+          "pinned": "boolean",
+          "showUntil": "YYYY-MM-DD|null",
+          "active": "boolean",
+          "createdAt": "ISO",
+          "updatedAt": "ISO"
+        }
+      }
+    },
+    {
+      "group": "notices",
+      "method": "DELETE",
+      "path": "/notices/:id",
+      "roles": [
+        "admin"
+      ],
+      "response": {
+        "data": {
+          "id": "string"
         }
       }
     }
